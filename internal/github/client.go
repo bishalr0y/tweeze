@@ -47,6 +47,9 @@ type Options struct {
 	UserAgent string
 	// HTTPClient defaults to NewHTTPClient().
 	HTTPClient *http.Client
+	// Logf, if set, receives one line per HTTP attempt (method, URL, status,
+	// duration). It never sees the token. Used for -v output.
+	Logf func(format string, args ...any)
 	// Sleep waits between retries; it must return early with ctx.Err() when
 	// ctx is done. Tests inject a fake. Defaults to a timer.
 	Sleep func(ctx context.Context, d time.Duration) error
@@ -60,6 +63,7 @@ type Client struct {
 	ua      string
 	http    *http.Client
 	sleep   func(ctx context.Context, d time.Duration) error
+	logf    func(format string, args ...any)
 	hosts   map[string]bool // hosts that may receive the token
 
 	// rawSkip records repos where raw.githubusercontent.com answered 404 but
@@ -77,6 +81,7 @@ func New(opts Options) *Client {
 		ua:      orDefault(opts.UserAgent, "tweeze/"+version.Version),
 		http:    opts.HTTPClient,
 		sleep:   opts.Sleep,
+		logf:    opts.Logf,
 		hosts:   map[string]bool{},
 	}
 	if c.http == nil {
@@ -174,7 +179,9 @@ func (c *Client) Get(ctx context.Context, rawURL string, hdr http.Header) (*http
 	}
 
 	for attempt := 1; ; attempt++ {
+		began := time.Now()
 		resp, err := c.http.Do(req)
+		c.logAttempt(rawURL, attempt, began, resp, err)
 		var delay time.Duration
 		switch {
 		case err != nil:
@@ -198,6 +205,22 @@ func (c *Client) Get(ctx context.Context, rawURL string, hdr http.Header) (*http
 			return nil, err
 		}
 	}
+}
+
+func (c *Client) logAttempt(rawURL string, attempt int, began time.Time, resp *http.Response, err error) {
+	if c.logf == nil {
+		return
+	}
+	took := time.Since(began).Round(time.Millisecond)
+	suffix := ""
+	if attempt > 1 {
+		suffix = fmt.Sprintf(" [attempt %d]", attempt)
+	}
+	if err != nil {
+		c.logf("GET %s -> error: %v (%s)%s", rawURL, err, took, suffix)
+		return
+	}
+	c.logf("GET %s -> %d (%s)%s", rawURL, resp.StatusCode, took, suffix)
 }
 
 // GetJSON GETs rawURL and decodes the JSON body into v.

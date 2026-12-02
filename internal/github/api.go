@@ -65,6 +65,19 @@ func (c *Client) DefaultBranch(ctx context.Context, owner, repo string) (string,
 	return out.DefaultBranch, nil
 }
 
+// User returns the login of the authenticated user (GET /user). It fails with
+// ErrBadCredentials if the token is rejected, and is only meaningful when the
+// client has a token.
+func (c *Client) User(ctx context.Context) (string, error) {
+	var out struct {
+		Login string `json:"login"`
+	}
+	if err := c.GetJSON(ctx, c.baseURL+"/user", &out); err != nil {
+		return "", err
+	}
+	return out.Login, nil
+}
+
 // ResolveRef resolves a branch, tag or SHA to a full commit SHA. A ref that
 // does not exist in an existing repository yields ErrRefNotFound; a 404
 // (missing or private repository) yields ErrNotFound.

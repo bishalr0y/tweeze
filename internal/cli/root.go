@@ -2,10 +2,15 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
+	"os"
+	"os/signal"
 
 	"github.com/spf13/cobra"
+
+	"github.com/bishalr0y/tweeze/internal/github"
 )
 
 // GlobalOptions holds the values of the persistent flags shared by every command.
@@ -16,10 +21,37 @@ type GlobalOptions struct {
 	Jobs    int
 }
 
-// NewRootCmd builds the root command. out and errOut are where results and
-// diagnostics go (stdout and stderr respectively).
-func NewRootCmd(out, errOut io.Writer) *cobra.Command {
+// app is what every command closes over.
+type app struct {
+	env  Env
+	opts *GlobalOptions
+	out  io.Writer // stdout: results only
+	err  io.Writer // stderr: errors, warnings, live UI, -v logs
+}
+
+// color reports whether decorated terminal output is allowed.
+func (a *app) color() bool {
+	return !a.opts.NoColor && a.env.Getenv("NO_COLOR") == ""
+}
+
+// client resolves the token and builds a GitHub client. With -v it reports the
+// token source and every HTTP request on stderr (never the token).
+func (a *app) client() (*github.Client, string, github.TokenSource) {
+	token, src := a.env.ResolveToken(a.opts.Token)
+	cfg := ClientConfig{Token: token}
+	if a.opts.Verbose {
+		_, _ = fmt.Fprintf(a.err, "using token from: %s\n", src)
+		cfg.Logf = func(format string, args ...any) {
+			_, _ = fmt.Fprintf(a.err, "  "+format+"\n", args...)
+		}
+	}
+	return a.env.NewClient(cfg), token, src
+}
+
+// NewRootCmd builds the root command.
+func NewRootCmd(env Env) *cobra.Command {
 	opts := &GlobalOptions{}
+	a := &app{env: env, opts: opts, out: env.Out, err: &syncWriter{w: env.Err}}
 
 	root := &cobra.Command{
 		Use:   "tweeze",
@@ -33,26 +65,34 @@ optionally, keeps them in sync with upstream.`,
 			return cmd.Help()
 		},
 	}
-	root.SetOut(out)
-	root.SetErr(errOut)
+	root.SetOut(env.Out)
+	root.SetErr(env.Err)
 
 	pf := root.PersistentFlags()
 	pf.StringVar(&opts.Token, "token", "", "GitHub token (overrides GITHUB_TOKEN, GH_TOKEN and gh)")
 	pf.BoolVarP(&opts.Verbose, "verbose", "v", false, "verbose output")
-	pf.BoolVar(&opts.NoColor, "no-color", false, "disable colored output")
+	pf.BoolVar(&opts.NoColor, "no-color", false, "disable colored output and progress bars")
 	pf.IntVarP(&opts.Jobs, "jobs", "j", 8, "number of parallel downloads")
 
-	root.AddCommand(newVersionCmd())
+	root.AddCommand(newVersionCmd(), newGetCmd(a), newAuthCmd(a))
 	return root
 }
 
-// Execute runs the CLI and returns the process exit code. Errors are written
-// to errOut; stdout carries only results.
+// Execute runs the CLI with the real environment and returns the process exit
+// code. Ctrl-C cancels running downloads cleanly. Errors are written to
+// errOut; stdout carries only results.
 func Execute(args []string, out, errOut io.Writer) int {
-	root := NewRootCmd(out, errOut)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	return ExecuteContext(ctx, args, DefaultEnv(out, errOut))
+}
+
+// ExecuteContext is Execute with an explicit context and Env.
+func ExecuteContext(ctx context.Context, args []string, env Env) int {
+	root := NewRootCmd(env)
 	root.SetArgs(args)
-	if err := root.Execute(); err != nil {
-		_, _ = fmt.Fprintln(errOut, "error:", err)
+	if err := root.ExecuteContext(ctx); err != nil {
+		_, _ = fmt.Fprintln(env.Err, "error:", err)
 		return 1
 	}
 	return 0
