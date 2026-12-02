@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path"
 	"path/filepath"
 
 	"github.com/spf13/cobra"
@@ -106,7 +107,7 @@ func renderStatus(out, errOut io.Writer, statuses []lock.EntryStatus, color bool
 		relW := 0
 		for _, f := range st.Files {
 			if f.State != lock.UpToDate {
-				relW = max(relW, len(f.Rel))
+				relW = max(relW, len(displayRel(e, f.Rel)))
 			}
 		}
 		for _, f := range st.Files {
@@ -114,9 +115,19 @@ func renderStatus(out, errOut io.Writer, statuses []lock.EntryStatus, color bool
 				continue
 			}
 			l, c := stateLetter(f.State)
-			_, _ = fmt.Fprintf(out, "  %s  %-*s  %s\n", paint(c, l), relW, f.Rel, paint(c, describe(f)))
+			_, _ = fmt.Fprintf(out, "  %s  %-*s  %s\n", paint(c, l), relW, displayRel(e, f.Rel), paint(c, describe(f)))
 		}
 	}
+}
+
+// displayRel is the name shown for a tracked file: its path inside the dest
+// folder, or for a single-file entry the file's own name on disk (which may
+// differ from the name in the repository).
+func displayRel(e lock.Entry, rel string) string {
+	if e.IsFile() {
+		return path.Base(e.Dest)
+	}
+	return rel
 }
 
 func entrySource(e lock.Entry) string { return e.Source + "@" + e.Ref }
@@ -147,18 +158,10 @@ func stateLetter(s lock.State) (letter, color string) {
 
 // describe is the text shown next to a file. Conflicts say which kind they are.
 func describe(f lock.FileStatus) string {
-	if f.State != lock.Conflict {
-		return f.State.String()
+	if d := f.ConflictDetail(); d != "" {
+		return "conflict (" + d + ")"
 	}
-	switch {
-	case f.Lock == "":
-		return "conflict (new upstream file, but a different local file is in the way)"
-	case f.Upstream == "":
-		return "conflict (edited locally, removed upstream)"
-	case f.Local == "":
-		return "conflict (deleted locally, changed upstream)"
-	}
-	return "conflict"
+	return f.State.String()
 }
 
 const (

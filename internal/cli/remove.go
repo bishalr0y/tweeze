@@ -108,38 +108,21 @@ func (a *app) remove(arg string, keepFiles, force bool) error {
 // directories inside the entry's dest that became empty (including dest
 // itself). It returns how many files it deleted. Nothing else is touched.
 func deleteTracked(lockDir string, e lock.Entry) (int, error) {
-	n := 0
-	dirs := map[string]bool{}
+	var deleted []string
 	for rel := range e.Files {
 		p := e.LocalPath(lockDir, rel)
 		if err := os.Remove(p); err != nil {
 			if errors.Is(err, os.ErrNotExist) {
 				continue
 			}
-			return n, err
+			return len(deleted), err
 		}
-		n++
-		if !e.IsFile() {
-			dirs[filepath.Dir(p)] = true
-		}
+		deleted = append(deleted, p)
 	}
-	if e.IsFile() {
-		return n, nil
+	if !e.IsFile() { // a single file's folder may be shared with other things
+		lock.PruneEmptyDirs(filepath.Join(lockDir, filepath.FromSlash(e.Dest)), deleted)
 	}
-	top := filepath.Join(lockDir, filepath.FromSlash(e.Dest))
-	// Deepest first, walking up to dest, so nested empty folders collapse.
-	var all []string
-	for d := range dirs {
-		for ; d != top && strings.HasPrefix(d, top); d = filepath.Dir(d) {
-			all = append(all, d)
-		}
-	}
-	all = append(all, top)
-	sort.Slice(all, func(i, j int) bool { return len(all[i]) > len(all[j]) })
-	for _, d := range all {
-		_ = os.Remove(d) // fails harmlessly if the folder is not empty or gone
-	}
-	return n, nil
+	return len(deleted), nil
 }
 
 func trackedList(lf *lock.File) string {
