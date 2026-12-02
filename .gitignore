@@ -1,0 +1,19 @@
+# Internal planning doc, never committed
+docs/PLAN.md
+
+# Build artifacts
+/tweeze
+/tweeze.exe
+/dist/
+*.test
+*.out
+coverage.txt
+
+# Generated at release time
+/completions/
+/manpages/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

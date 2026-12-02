@@ -1,0 +1,48 @@
+version: 2
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: tweeze
+    main: ./cmd/tweeze
+    binary: tweeze
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    ldflags:
+      - -s -w
+      - -X github.com/bishalr0y/tweeze/internal/version.Version={{.Version}}
+      - -X github.com/bishalr0y/tweeze/internal/version.Commit={{.Commit}}
+      - -X github.com/bishalr0y/tweeze/internal/version.Date={{.Date}}
+
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
+
+brews:
+  - name: tweeze
+    homepage: "https://github.com/bishalr0y/tweeze"
+    description: "Pull parts of GitHub repositories onto disk and keep them in sync"
+    license: "MIT"
+    repository:
+      owner: bishalr0y
+      name: homebrew-bishalr0y
+      token: "{{ .Env.GITHUB_TOKEN }}"
+    directory: Formula
+    test: |
+      system "#{bin}/tweeze", "version"
