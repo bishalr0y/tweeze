@@ -1,0 +1,60 @@
+package fetch
+
+import (
+	"context"
+	"path"
+	"path/filepath"
+
+	"github.com/bishalr0y/tweeze/internal/github"
+)
+
+// Job is one file (or symlink, or submodule) to materialise.
+type Job struct {
+	// Rel is the slash-separated path relative to the destination, used in events.
+	Rel string
+	// RepoPath is the path inside the repository.
+	RepoPath string
+	// Local is where the file is written.
+	Local string
+	// Entry carries the git blob SHA, size and mode from the tree.
+	Entry github.Entry
+}
+
+// Plan says what Run will write.
+type Plan struct {
+	Resolved github.Resolved
+	// Dest is the destination file (IsDir false) or directory (IsDir true).
+	Dest  string
+	IsDir bool
+	Jobs  []Job
+}
+
+// NewPlan selects the files at res.Path in tree and maps them under the
+// destination chosen by Destination(out).
+func NewPlan(ctx context.Context, tree *github.Tree, res github.Resolved, out string) (*Plan, error) {
+	entry, err := tree.Lookup(ctx, res.Path)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := tree.Files(ctx, res.Path)
+	if err != nil {
+		return nil, err
+	}
+	dest, err := Destination(res, entry.IsDir(), out)
+	if err != nil {
+		return nil, err
+	}
+	p := &Plan{Resolved: res, Dest: dest, IsDir: entry.IsDir(), Jobs: make([]Job, 0, len(entries))}
+	for _, e := range entries {
+		if !p.IsDir {
+			p.Jobs = append(p.Jobs, Job{Rel: path.Base(e.Path), RepoPath: e.Path, Local: dest, Entry: e})
+			continue
+		}
+		rel, err := relativeTo(res.Path, e.Path)
+		if err != nil {
+			return nil, err
+		}
+		p.Jobs = append(p.Jobs, Job{Rel: rel, RepoPath: e.Path, Local: filepath.Join(dest, filepath.FromSlash(rel)), Entry: e})
+	}
+	return p, nil
+}
