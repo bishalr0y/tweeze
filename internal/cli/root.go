@@ -3,6 +3,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -74,8 +75,19 @@ optionally, keeps them in sync with upstream.`,
 	pf.BoolVar(&opts.NoColor, "no-color", false, "disable colored output and progress bars")
 	pf.IntVarP(&opts.Jobs, "jobs", "j", 8, "number of parallel downloads")
 
-	root.AddCommand(newVersionCmd(), newGetCmd(a), newAddCmd(a), newRemoveCmd(a), newAuthCmd(a))
+	root.AddCommand(newVersionCmd(), newGetCmd(a), newAddCmd(a), newRemoveCmd(a), newStatusCmd(a), newDiffCmd(a), newAuthCmd(a))
 	return root
+}
+
+// exitCodeError makes the process exit with a code without printing an error
+// message (the command has already reported what it wanted to).
+type exitCodeError struct{ code int }
+
+func (e *exitCodeError) Error() string { return fmt.Sprintf("exit status %d", e.code) }
+
+// colorOut reports whether stdout is a terminal that may show colors.
+func (a *app) colorOut() bool {
+	return a.color() && a.env.IsTerminal(a.env.Out)
 }
 
 // Execute runs the CLI with the real environment and returns the process exit
@@ -92,6 +104,10 @@ func ExecuteContext(ctx context.Context, args []string, env Env) int {
 	root := NewRootCmd(env)
 	root.SetArgs(args)
 	if err := root.ExecuteContext(ctx); err != nil {
+		var ec *exitCodeError
+		if errors.As(err, &ec) {
+			return ec.code
+		}
 		_, _ = fmt.Fprintln(env.Err, "error:", err)
 		return 1
 	}

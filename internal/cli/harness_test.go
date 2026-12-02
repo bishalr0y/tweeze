@@ -17,12 +17,13 @@ import (
 
 // harness runs the CLI against the fake GitHub with a controllable environment.
 type harness struct {
-	t    *testing.T
-	srv  *githubtest.Server
-	tty  bool
-	env  map[string]string
-	repo *githubtest.Repo
-	cwd  string // what the CLI sees as the working directory
+	t      *testing.T
+	srv    *githubtest.Server
+	tty    bool // stderr is a terminal
+	ttyOut bool // stdout is a terminal
+	env    map[string]string
+	repo   *githubtest.Repo
+	cwd    string // what the CLI sees as the working directory
 }
 
 func newHarness(t *testing.T) *harness {
@@ -64,9 +65,11 @@ func (h *harness) runCtx(ctx context.Context, args ...string) (string, string, i
 	getenv := func(k string) string { return h.env[k] }
 	env := Env{
 		Out: &out, Err: &errOut,
-		Getwd:      func() (string, error) { return h.cwd, nil },
-		Getenv:     getenv,
-		IsTerminal: func(w io.Writer) bool { return h.tty && w == io.Writer(&errOut) },
+		Getwd:  func() (string, error) { return h.cwd, nil },
+		Getenv: getenv,
+		IsTerminal: func(w io.Writer) bool {
+			return (h.tty && w == io.Writer(&errOut)) || (h.ttyOut && w == io.Writer(&out))
+		},
 		ResolveToken: func(flag string) (string, github.TokenSource) {
 			return github.ResolveTokenWith(flag, github.AuthEnv{
 				Getenv:      getenv,
@@ -136,4 +139,10 @@ func tree(t *testing.T, dir string) map[string]string {
 		t.Fatal(err)
 	}
 	return out
+}
+
+func contextCancelled() (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	return ctx, cancel
 }
