@@ -22,6 +22,7 @@ type ClientConfig struct {
 // lookup and the GitHub client.
 type Env struct {
 	Out, Err     io.Writer
+	Getwd        func() (string, error)
 	Getenv       func(string) string
 	IsTerminal   func(io.Writer) bool
 	ResolveToken func(flag string) (string, github.TokenSource)
@@ -34,6 +35,7 @@ func DefaultEnv(out, errOut io.Writer) Env {
 	return Env{
 		Out:          out,
 		Err:          errOut,
+		Getwd:        os.Getwd,
 		Getenv:       os.Getenv,
 		IsTerminal:   isTerminal,
 		ResolveToken: github.ResolveToken,

@@ -17,20 +17,21 @@ type renderer interface {
 
 // newRenderer picks the live terminal UI when stderr is a terminal and color is
 // allowed, and plain line output otherwise (pipes, CI, --no-color, NO_COLOR).
-func newRenderer(a *app, plan *fetch.Plan) renderer {
+// dest is how the destination is shown in the header.
+func newRenderer(a *app, plan *fetch.Plan, dest string) renderer {
 	if a.env.IsTerminal(a.env.Err) && a.color() {
-		return &fancyRenderer{out: a.out, err: a.err, plan: plan, inflight: map[string]int64{}}
+		return &fancyRenderer{out: a.out, err: a.err, plan: plan, dest: dest, inflight: map[string]int64{}}
 	}
-	return &plainRenderer{out: a.out, err: a.err, plan: plan}
+	return &plainRenderer{out: a.out, err: a.err, plan: plan, dest: dest}
 }
 
-func headerLines(plan *fetch.Plan, p fetch.Planned) (string, string) {
+func headerLines(plan *fetch.Plan, dest string, p fetch.Planned) (string, string) {
 	r := plan.Resolved
 	l1 := fmt.Sprintf("→ %s/%s @ %s (%s)", r.Owner, r.Repo, r.Ref, short(r.Commit))
 	if r.Path != "" {
 		l1 += "  " + r.Path
 	}
-	l2 := fmt.Sprintf("  %s, %s → %s", plural(p.Files, "file"), humanSize(p.Bytes), displayDest(plan.Dest))
+	l2 := fmt.Sprintf("  %s, %s → %s", plural(p.Files, "file"), humanSize(p.Bytes), dest)
 	return l1, l2
 }
 
@@ -43,12 +44,13 @@ func summary(d fetch.Done) string {
 type plainRenderer struct {
 	out, err io.Writer
 	plan     *fetch.Plan
+	dest     string
 }
 
 func (r *plainRenderer) Event(ev fetch.Event) {
 	switch ev := ev.(type) {
 	case fetch.Planned:
-		l1, l2 := headerLines(r.plan, ev)
+		l1, l2 := headerLines(r.plan, r.dest, ev)
 		_, _ = fmt.Fprintln(r.out, l1)
 		_, _ = fmt.Fprintln(r.out, l2)
 	case fetch.FileDone:
@@ -74,6 +76,7 @@ const (
 type fancyRenderer struct {
 	out, err io.Writer
 	plan     *fetch.Plan
+	dest     string
 
 	planned   fetch.Planned
 	doneFiles int
@@ -87,7 +90,7 @@ func (r *fancyRenderer) Event(ev fetch.Event) {
 	switch ev := ev.(type) {
 	case fetch.Planned:
 		r.planned = ev
-		l1, l2 := headerLines(r.plan, ev)
+		l1, l2 := headerLines(r.plan, r.dest, ev)
 		_, _ = fmt.Fprintln(r.err, l1)
 		_, _ = fmt.Fprintln(r.err, l2)
 		r.draw(true)

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"runtime"
+	"sort"
 	"strings"
 
 	"github.com/bishalr0y/tweeze/internal/githash"
@@ -216,4 +217,23 @@ func localSHA(p string) (sha string, exists bool, err error) {
 	}
 	sha, err = githash.FileBlobSHA(p)
 	return sha, err == nil, err
+}
+
+// ModifiedFiles returns, sorted, the tracked files of e that exist on disk
+// (under lockDir) with content different from what the lockfile recorded.
+// Files that are missing are not reported. remove uses it to avoid deleting
+// work the user has edited.
+func ModifiedFiles(lockDir string, e Entry) ([]string, error) {
+	var out []string
+	for rel, want := range e.Files {
+		sha, exists, err := localSHA(e.LocalPath(lockDir, rel))
+		if err != nil {
+			return nil, err
+		}
+		if exists && sha != want {
+			out = append(out, rel)
+		}
+	}
+	sort.Strings(out)
+	return out, nil
 }

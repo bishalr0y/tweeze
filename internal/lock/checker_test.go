@@ -462,3 +462,34 @@ func TestCheckerContextCancellation(t *testing.T) {
 		t.Errorf("err = %v", st.Err)
 	}
 }
+
+func TestModifiedFiles(t *testing.T) {
+	lockDir := t.TempDir()
+	e := lock.Entry{Source: "o/r", Path: "d", Ref: "main", Commit: strings.Repeat("a", 40), Dest: "v", Files: map[string]string{
+		"same": githash.Bytes([]byte("same")), "edited": githash.Bytes([]byte("orig")),
+		"deleted": githash.Bytes([]byte("x")), "sub/edited2": githash.Bytes([]byte("orig2")),
+	}}
+	write(t, e.LocalPath(lockDir, "same"), "same")
+	write(t, e.LocalPath(lockDir, "edited"), "EDITED")
+	write(t, e.LocalPath(lockDir, "sub/edited2"), "EDITED2")
+	// "deleted" is missing: not reported. An untracked file is not looked at.
+	write(t, filepath.Join(lockDir, "v", "untracked"), "mine")
+
+	got, err := lock.ModifiedFiles(lockDir, e)
+	if err != nil || strings.Join(got, ",") != "edited,sub/edited2" {
+		t.Errorf("got %v, %v", got, err)
+	}
+	// A directory where a file is tracked is an error, not a silent "modified".
+	if err := os.Remove(e.LocalPath(lockDir, "same")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(e.LocalPath(lockDir, "same"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lock.ModifiedFiles(lockDir, e); err == nil {
+		t.Error("expected an error")
+	}
+	if got, err := lock.ModifiedFiles(lockDir, lock.Entry{Files: map[string]string{}}); err != nil || got != nil {
+		t.Errorf("empty entry: %v, %v", got, err)
+	}
+}

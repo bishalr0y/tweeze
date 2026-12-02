@@ -999,3 +999,19 @@ func TestContentOpenErrorIsReported(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+func TestJobSkipReason(t *testing.T) {
+	file := fetch.Job{Entry: github.Entry{Type: github.TypeBlob, Mode: "100644"}}
+	sub := fetch.Job{Entry: github.Entry{Type: github.TypeCommit, Mode: "160000"}}
+	link := fetch.Job{Entry: github.Entry{Type: github.TypeBlob, Mode: "120000"}}
+	if file.SkipReason() != "" || link.SkipReason() != "" && runtime.GOOS != "windows" {
+		t.Errorf("file %q, symlink %q", file.SkipReason(), link.SkipReason())
+	}
+	if !strings.Contains(sub.SkipReason(), "submodule") {
+		t.Errorf("submodule: %q", sub.SkipReason())
+	}
+	defer fetch.SetGOOS("windows")()
+	if !strings.Contains(link.SkipReason(), "Windows") {
+		t.Errorf("symlink on windows: %q", link.SkipReason())
+	}
+}

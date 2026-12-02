@@ -74,7 +74,7 @@ optionally, keeps them in sync with upstream.`,
 	pf.BoolVar(&opts.NoColor, "no-color", false, "disable colored output and progress bars")
 	pf.IntVarP(&opts.Jobs, "jobs", "j", 8, "number of parallel downloads")
 
-	root.AddCommand(newVersionCmd(), newGetCmd(a), newAuthCmd(a))
+	root.AddCommand(newVersionCmd(), newGetCmd(a), newAddCmd(a), newRemoveCmd(a), newAuthCmd(a))
 	return root
 }
 
