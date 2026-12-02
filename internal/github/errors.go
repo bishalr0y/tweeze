@@ -1,0 +1,74 @@
+package github
+
+import (
+	"errors"
+	"fmt"
+	"time"
+)
+
+// ErrNotFound matches (via errors.Is) any 404 response.
+var ErrNotFound = errors.New("not found")
+
+// ErrBadCredentials matches (via errors.Is) any 401 response.
+var ErrBadCredentials = errors.New("bad credentials")
+
+const authFix = `run "gh auth login" or set GITHUB_TOKEN`
+
+// NotFoundError is returned for a 404. It matches ErrNotFound.
+type NotFoundError struct {
+	URL           string
+	Authenticated bool
+}
+
+func (e *NotFoundError) Error() string {
+	msg := "not found: " + e.URL
+	if !e.Authenticated {
+		msg += " (if this is a private repository, authenticate: " + authFix + ")"
+	}
+	return msg
+}
+
+// Unwrap makes errors.Is(err, ErrNotFound) work.
+func (e *NotFoundError) Unwrap() error { return ErrNotFound }
+
+// RateLimitError is returned, without retrying, when the primary rate limit is
+// exhausted.
+type RateLimitError struct {
+	// Reset is when the limit resets; zero if GitHub did not say.
+	Reset         time.Time
+	Authenticated bool
+}
+
+func (e *RateLimitError) Error() string {
+	msg := "GitHub API rate limit exceeded"
+	if e.Reset.IsZero() {
+		msg += " (reset time unknown)"
+	} else {
+		msg += fmt.Sprintf(", resets at %s (in %s)", e.Reset.Local().Format("15:04:05 MST"),
+			time.Until(e.Reset).Round(time.Second))
+	}
+	if !e.Authenticated {
+		msg += "; unauthenticated requests are limited to 60/hour: " + authFix
+	}
+	return msg
+}
+
+// APIError is any other non-2xx response, after retries are exhausted or when
+// the failure is not retryable.
+type APIError struct {
+	Status   int
+	URL      string
+	Message  string // GitHub's "message" field, if any
+	Attempts int
+}
+
+func (e *APIError) Error() string {
+	msg := fmt.Sprintf("GET %s: HTTP %d", e.URL, e.Status)
+	if e.Message != "" {
+		msg += ": " + e.Message
+	}
+	if e.Attempts > 1 {
+		msg += fmt.Sprintf(" (after %d attempts)", e.Attempts)
+	}
+	return msg
+}
