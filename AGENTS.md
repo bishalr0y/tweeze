@@ -32,5 +32,5 @@ Go (latest stable), `spf13/cobra`, `charmbracelet/bubbletea` + `bubbles` + `lipg
 ## Workflow
 
 - One branch per issue (`issue-<n>-<slug>`), one PR per issue. The PR description says `Closes #<n>` and states how each acceptance criterion was verified.
-- `make build`, `make test` (`go test -race ./...`), `make lint` (`go vet` + `golangci-lint`) must pass; CI runs them on Linux, macOS and Windows.
+- `make build`, `make test` (`go test -race ./...`), `make lint` (`go vet` + `golangci-lint`) must pass; CI runs lint on Linux and tests on Linux and Windows.
 - Issues labelled `blocked` must not be started until their blockers are closed.
