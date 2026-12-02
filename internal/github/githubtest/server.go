@@ -249,3 +249,15 @@ func (s *Server) rateLimitHeaders(w http.ResponseWriter, authed bool) {
 	w.Header().Set("X-RateLimit-Remaining", fmt.Sprint(remaining))
 	w.Header().Set("X-RateLimit-Reset", fmt.Sprint(s.reset.Unix()))
 }
+
+// Repo returns a repository previously created with AddRepo, failing the test
+// if it does not exist.
+func (s *Server) Repo(owner, name string) *Repo {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r := s.repos[owner+"/"+name]
+	if r == nil {
+		s.t.Fatalf("githubtest: no repo %s/%s", owner, name)
+	}
+	return r
+}
