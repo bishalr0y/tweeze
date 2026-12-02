@@ -9,6 +9,11 @@ import (
 // ErrNotFound matches (via errors.Is) any 404 response.
 var ErrNotFound = errors.New("not found")
 
+// ErrRefNotFound means a branch, tag or commit does not exist in a repository
+// that does. GitHub answers 422 for these, so it is distinct from ErrNotFound
+// (which, for the commits endpoint, can also mean the repository is missing).
+var ErrRefNotFound = errors.New("ref not found")
+
 // ErrBadCredentials matches (via errors.Is) any 401 response.
 var ErrBadCredentials = errors.New("bad credentials")
 
