@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -81,9 +83,16 @@ func TestFormatHelpers(t *testing.T) {
 	if plural(1, "file") != "1 file" || plural(0, "file") != "0 files" || plural(14, "file") != "14 files" {
 		t.Error("plural")
 	}
-	for in, want := range map[string]string{"x": "./x", "./x": "./x", "../x": "../x", "/abs/x": "/abs/x"} {
+	sep := string(filepath.Separator)
+	abs := filepath.Join(os.TempDir(), "x") // absolute on every OS
+	for in, want := range map[string]string{
+		"x":              "." + sep + "x",
+		"." + sep + "x":  "." + sep + "x",
+		".." + sep + "x": ".." + sep + "x",
+		abs:              abs,
+	} {
 		if got := displayDest(in); got != want {
-			t.Errorf("displayDest(%q) = %q", in, got)
+			t.Errorf("displayDest(%q) = %q, want %q", in, got, want)
 		}
 	}
 	if short("abcdef1234") != "abcdef1" || short("abc") != "abc" {
