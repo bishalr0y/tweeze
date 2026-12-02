@@ -41,13 +41,13 @@ func TestAddDirectoryCreatesTheLockfile(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, errOut)
 	}
 	wantOut := fmt.Sprintf(`→ o/r @ main (%s)  d
-  3 files, 6 B → ./vendor/d
+  3 files, 6 B → %s
   a.txt
   b.txt
   sub/c.txt
 ✓ 3 files downloaded in <t>
   tracked vendor/d in tweeze.lock
-`, head[:7])
+`, head[:7], "."+string(filepath.Separator)+filepath.Join("vendor", "d"))
 	if got := normalize(out); got != wantOut {
 		t.Errorf("stdout:\n%s\nwant:\n%s", got, wantOut)
 	}
