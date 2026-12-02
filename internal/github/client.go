@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/bishalr0y/tweeze/internal/version"
@@ -60,6 +61,11 @@ type Client struct {
 	http    *http.Client
 	sleep   func(ctx context.Context, d time.Duration) error
 	hosts   map[string]bool // hosts that may receive the token
+
+	// rawSkip records repos where raw.githubusercontent.com answered 404 but
+	// the contents API succeeded (private repos), so later files skip the raw
+	// attempt.
+	rawSkip sync.Map
 }
 
 // New builds a Client from opts.
