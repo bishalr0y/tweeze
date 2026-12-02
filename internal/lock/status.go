@@ -117,6 +117,23 @@ type FileStatus struct {
 	Entry github.Entry
 }
 
+// ConflictDetail says what kind of conflict this is, for a Conflict file whose
+// cause is not the plain "changed on both sides" (which has no detail).
+func (f FileStatus) ConflictDetail() string {
+	if f.State != Conflict {
+		return ""
+	}
+	switch {
+	case f.Lock == "":
+		return "new upstream file, but a different local file is in the way"
+	case f.Upstream == "":
+		return "edited locally, removed upstream"
+	case f.Local == "":
+		return "deleted locally, changed upstream"
+	}
+	return ""
+}
+
 // ComputeFiles classifies every file of e. local holds the blob SHAs of the
 // files present on disk, keyed like e.Files; upstream holds the current
 // upstream files keyed the same way. The result is sorted by Rel.
