@@ -579,3 +579,44 @@ func TestSleepCtx(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+func TestLogfReportsEveryAttemptWithoutTheToken(t *testing.T) {
+	var lines []string
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if calls.Add(1) == 1 {
+			w.WriteHeader(http.StatusBadGateway)
+		}
+	}))
+	defer srv.Close()
+	c := New(Options{
+		BaseURL: srv.URL, Token: "super-secret-token", Sleep: (&sleeper{}).sleep,
+		Logf: func(format string, args ...any) { lines = append(lines, fmt.Sprintf(format, args...)) },
+	})
+	resp, err := c.Get(context.Background(), srv.URL+"/x", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if len(lines) != 2 || !strings.Contains(lines[0], "GET "+srv.URL+"/x -> 502") ||
+		!strings.Contains(lines[1], "-> 200") || !strings.Contains(lines[1], "[attempt 2]") {
+		t.Errorf("lines = %q", lines)
+	}
+	for _, l := range lines {
+		if strings.Contains(l, "super-secret-token") || strings.Contains(l, "Bearer") {
+			t.Errorf("log line leaks the token: %q", l)
+		}
+	}
+}
+
+func TestLogfReportsNetworkErrors(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	url := srv.URL
+	srv.Close()
+	var lines []string
+	c := New(Options{BaseURL: url, Sleep: (&sleeper{}).sleep, Logf: func(f string, a ...any) { lines = append(lines, fmt.Sprintf(f, a...)) }})
+	_, _ = c.Get(context.Background(), url, nil)
+	if len(lines) != 4 || !strings.Contains(lines[0], "-> error:") {
+		t.Errorf("lines = %q", lines)
+	}
+}

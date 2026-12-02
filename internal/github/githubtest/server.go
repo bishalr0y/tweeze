@@ -77,12 +77,18 @@ func (s *Server) RawURL() string { return s.raw.URL }
 // Client returns a github.Client wired to this server. Retry sleeps are
 // skipped so failure tests run instantly.
 func (s *Server) Client(token string) *github.Client {
-	return github.New(github.Options{
+	return github.New(s.Options(token))
+}
+
+// Options returns client options wired to this server (with instant retry
+// sleeps), for tests that need to set more fields such as Logf.
+func (s *Server) Options(token string) github.Options {
+	return github.Options{
 		BaseURL: s.api.URL,
 		RawURL:  s.raw.URL,
 		Token:   token,
 		Sleep:   func(ctx context.Context, _ time.Duration) error { return ctx.Err() },
-	})
+	}
 }
 
 // AddRepo creates a repository (default branch "main", public).

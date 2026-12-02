@@ -493,3 +493,17 @@ func TestDefaultBranchMissingInResponse(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+func TestUser(t *testing.T) {
+	srv := githubtest.New(t)
+	srv.RequireToken("good")
+	if login, err := srv.Client("good").User(ctx); err != nil || login != "tester" {
+		t.Errorf("got %q, %v", login, err)
+	}
+	if _, err := srv.Client("bad").User(ctx); !errors.Is(err, github.ErrBadCredentials) {
+		t.Errorf("bad token: %v", err)
+	}
+	if _, err := srv.Client("").User(ctx); !errors.Is(err, github.ErrBadCredentials) {
+		t.Errorf("no token: %v", err)
+	}
+}
