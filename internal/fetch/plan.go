@@ -20,6 +20,11 @@ type Job struct {
 	Entry github.Entry
 }
 
+// SkipReason returns why Run will not write this job (a submodule, or a symlink
+// on Windows), or "" if it will. Callers recording what was downloaded, such
+// as the lockfile, must leave skipped jobs out.
+func (j Job) SkipReason() string { return skipReason(j) }
+
 // Plan says what Run will write.
 type Plan struct {
 	Resolved github.Resolved
