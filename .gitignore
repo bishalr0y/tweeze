@@ -17,3 +17,8 @@ coverage.txt
 .DS_Store
 .idea/
 .vscode/
+
+# Local secrets, never commit
+.envrc
+.env
+.env.*
