@@ -5,18 +5,20 @@
 # change when next.js does. Each step waits for what it needs on the screen
 # rather than for a fixed time, so a slow network does not break the recording.
 
-Output demo/browse.gif
+# vhs records video; the Makefile turns it into the GIF (a better palette than
+# vhs's own GIF encoder gives: crisp text, a smaller file).
+Output demo/browse.mp4
 
 Require tweeze
 
 Set Shell "bash"
-Set FontSize 14
-Set Width 1100
-Set Height 660
+Set FontSize 16
+Set Width 1280
+Set Height 760
 Set Padding 16
 Set Theme "Catppuccin Mocha"
 Set TypingSpeed 45ms
-Set Framerate 14
+Set Framerate 25
 
 # Setup, off camera: an empty working directory and no remembered repositories.
 Hide
