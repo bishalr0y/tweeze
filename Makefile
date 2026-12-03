@@ -21,6 +21,11 @@ lint:
 
 # demo re-records demo/browse.gif from demo/browse.tape. It needs vhs (with ttyd
 # and ffmpeg) and a GitHub token, in GITHUB_TOKEN or through `gh auth login`.
-# The tape runs this checkout's build, not whatever tweeze is installed.
+# The tape runs this checkout's build, not whatever tweeze is installed. vhs
+# records video, and ffmpeg makes the GIF from it: 15 frames a second, 1000
+# pixels wide, one 128-colour palette tuned to the whole recording and no
+# dithering, which keeps terminal text sharp and the file under 5 MB.
 demo: build
 	PATH="$(CURDIR):$$PATH" vhs demo/browse.tape
+	ffmpeg -v error -y -i demo/browse.mp4 -vf "fps=15,scale=1000:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff:max_colors=128[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" demo/browse.gif
+	rm demo/browse.mp4
