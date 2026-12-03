@@ -5,6 +5,7 @@ package tui
 
 import (
 	"context"
+	"io"
 
 	"github.com/bishalr0y/tweeze/internal/github"
 	"github.com/bishalr0y/tweeze/internal/source"
@@ -17,6 +18,8 @@ type Backend interface {
 	Resolve(ctx context.Context, src source.Source) (github.Resolved, error)
 	// Tree loads the file tree of a commit.
 	Tree(ctx context.Context, owner, repo, commit string) (*github.Tree, error)
+	// FileContent streams a file at a commit, for the preview.
+	FileContent(ctx context.Context, owner, repo, commit, path string) (io.ReadCloser, error)
 	// Authenticated reports whether requests carry a token. When false the UI
 	// warns about GitHub's 60 requests per hour limit.
 	Authenticated() bool

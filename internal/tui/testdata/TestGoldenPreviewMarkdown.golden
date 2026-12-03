@@ -1,0 +1,24 @@
+╭─ o/p ───────────────────────────────────────────────────── ⎇ main (b0d8bc2) ─╮
+│ /                                                                            │
+├──────────────────────────────────────────┬───────────────────────────────────┤
+│     sub/                         2 files │ README.md                         │
+│     vendor/                      0 files │ file · 174 B · markdown           │
+│ ▸   README.md                      174 B │   # Demo project                  │
+│     big.txt                         2 MB │                                   │
+│     blob.dat                         7 B │   A tiny **demo** with a link     │
+│     empty.txt                        0 B │   https://example.com and a       │
+│     link                         symlink │   list:                           │
+│     logo.png                        16 B │                                   │
+│     main.go                         75 B │   • one                           │
+│     notes.txt                       11 B │   • two                           │
+│     zcopy.go                        75 B │   • three                         │
+│                                          │                                   │
+│                                          │   | quoted text that is long      │
+│                                          │   | enough to wrap around the     │
+│                                          │   | narrow preview pane           │
+│                                          │                                   │
+│                                          │                                   │
+├──────────────────────────────────────────┴───────────────────────────────────┤
+│ nothing selected                                            / filter  ? help │
+│ space select  enter open  backspace up  / filter  tab preview                │
+╰──────────────────────────────────────────────────────────────────────────────╯

@@ -1,10 +1,10 @@
 ╭─ vercel/next.js ──────────────────────────────────────── ⎇ canary (25c8509) ─╮
 │ / examples / with-tailwindcss                                                │
 ├──────────────────────────────────────────┬───────────────────────────────────┤
-│ / tail                                   │ app/                              │
+│ / tail                                   │ …with-tailwindcss/app/ ● selected │
 │   ◐ examples/with-tailwindcss/   8 files │ folder · 2 files · 1.6 KB         │
-│ ▸ ● …mples/with-tailwindcss/app/ 2 files │ in /examples/with-tailwindcss     │
-│     …ailwindcss/tailwind.config.ts 400 B │ ● selected                        │
+│ ▸ ● …mples/with-tailwindcss/app/ 2 files │ layout.tsx                  700 B │
+│     …ailwindcss/tailwind.config.ts 400 B │ page.tsx                    900 B │
 │     …es/with-tailwindcss/public/ 2 files │                                   │
 │     …les/with-tailwindcss/README.md 2 KB │                                   │
 │   ● …with-tailwindcss/app/page.tsx 900 B │                                   │

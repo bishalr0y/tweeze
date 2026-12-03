@@ -1,0 +1,24 @@
+╭─ o/p ───────────────────────────────────────────────────── ⎇ main (b0d8bc2) ─╮
+│ /                                                                            │
+├──────────────────────────────────────────┬───────────────────────────────────┤
+│     sub/                         2 files │ logo.png                          │
+│     vendor/                      0 files │ file · 16 B                       │
+│     README.md                      174 B │ binary · 16 B                     │
+│     big.txt                         2 MB │                                   │
+│     blob.dat                         7 B │                                   │
+│     empty.txt                        0 B │                                   │
+│     link                         symlink │                                   │
+│ ▸   logo.png                        16 B │                                   │
+│     main.go                         75 B │                                   │
+│     notes.txt                       11 B │                                   │
+│     zcopy.go                        75 B │                                   │
+│                                          │                                   │
+│                                          │                                   │
+│                                          │                                   │
+│                                          │                                   │
+│                                          │                                   │
+│                                          │                                   │
+├──────────────────────────────────────────┴───────────────────────────────────┤
+│ nothing selected                                            / filter  ? help │
+│ space select  enter open  backspace up  / filter  tab preview                │
+╰──────────────────────────────────────────────────────────────────────────────╯

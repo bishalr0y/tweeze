@@ -1,24 +1,24 @@
 ╭─ vercel/next.js ──────────────────────────────────────── ⎇ canary (25c8509) ─╮
 │ / examples / with-tailwindcss                                                │
 ├──────────────────────────────────────────┬───────────────────────────────────┤
-│     ..                                   │ README.md                         │
-│     app/                         2 files │ file · 2 KB                       │
-│   ● public/                      2 files │ ● selected                        │
-│ ▸ ● README.md                       2 KB │                                   │
-│     package.json                   600 B │                                   │
-│     tailwind.config.ts             400 B │                                   │
-│     tsconfig.json                  600 B │                                   │
-│                                          │                                   │
-│                                          │                                   │
-│                                          │                                   │
-│                                          │                                   │
-│                                          │                                   │
-│                                          │                                   │
-│                                          │                                   │
-│                                          │                                   │
-│                                          │                                   │
-│                                          │                                   │
+│     ..                                   │ README.md          ● selected 21% │
+│     app/                         2 files │ file · 2 KB · markdown            │
+│   ● public/                      2 files │   xxxxxxxxxxxxxxxxxxxxxxxxxxxxx   │
+│ ▸ ● README.md                       2 KB │   xxxxxxxxxxxxxxxxxxxxxxxxxxxxx   │
+│     package.json                   600 B │   xxxxxxxxxxxxxxxxxxxxxxxxxxxxx   │
+│     tailwind.config.ts             400 B │   xxxxxxxxxxxxxxxxxxxxxxxxxxxxx   │
+│     tsconfig.json                  600 B │   xxxxxxxxxxxxxxxxxxxxxxxxxxxxx   │
+│                                          │   xxxxxxxxxxxxxxxxxxxxxxxxxxxxx   │
+│                                          │   xxxxxxxxxxxxxxxxxxxxxxxxxxxxx   │
+│                                          │   xxxxxxxxxxxxxxxxxxxxxxxxxxxxx   │
+│                                          │   xxxxxxxxxxxxxxxxxxxxxxxxxxxxx   │
+│                                          │   xxxxxxxxxxxxxxxxxxxxxxxxxxxxx   │
+│                                          │   xxxxxxxxxxxxxxxxxxxxxxxxxxxxx   │
+│                                          │   xxxxxxxxxxxxxxxxxxxxxxxxxxxxx   │
+│                                          │   xxxxxxxxxxxxxxxxxxxxxxxxxxxxx   │
+│                                          │   xxxxxxxxxxxxxxxxxxxxxxxxxxxxx   │
+│                                          │   xxxxxxxxxxxxxxxxxxxxxxxxxxxxx   │
 ├──────────────────────────────────────────┴───────────────────────────────────┤
 │ 3 selected · 18 KB                                          / filter  ? help │
-│ space select  enter open  backspace up  / filter                             │
+│ space select  enter open  backspace up  / filter  tab preview                │
 ╰──────────────────────────────────────────────────────────────────────────────╯
