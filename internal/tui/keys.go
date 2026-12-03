@@ -24,6 +24,8 @@ var (
 	keyFilter  = key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "filter the whole repo"))
 	keyJump    = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "jump to item"))
 	keyClear   = key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "clear filter"))
+	keyScroll  = key.NewBinding(key.WithKeys("shift+up", "shift+down", "ctrl+d", "ctrl+u"), key.WithHelp("shift+↑/↓ ctrl+d/u", "scroll preview"))
+	keyTab     = key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "focus the preview (then ↑/↓ scroll)"))
 	keyFilMove = key.NewBinding(key.WithKeys("up", "down", "ctrl+n", "ctrl+p"), key.WithHelp("↑/↓", "move"))
 )
 

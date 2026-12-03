@@ -2,11 +2,13 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
+	"charm.land/bubbles/v2/spinner"
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -32,6 +34,7 @@ type row struct {
 type browserModel struct {
 	theme Theme
 	ctx   context.Context
+	be    Backend
 	res   github.Resolved
 	tree  *github.Tree
 	ix    *index
@@ -50,12 +53,15 @@ type browserModel struct {
 	fcursor     int
 	foffset     int
 
+	pv    previewModel
+	ixGen int // bumps whenever the index is rebuilt
+
 	pendingDir string // a folder being loaded (lazy trees)
 	pendingID  int
 	loadErr    string
 }
 
-func newBrowser(theme Theme, ctx context.Context, res github.Resolved, tree *github.Tree, dir string, w, h int) browserModel {
+func newBrowser(theme Theme, ctx context.Context, be Backend, res github.Resolved, tree *github.Tree, dir string, w, h int) browserModel {
 	in := textinput.New()
 	in.Prompt = "/ "
 	in.Placeholder = "type to filter every file in the repo"
@@ -69,9 +75,9 @@ func newBrowser(theme Theme, ctx context.Context, res github.Resolved, tree *git
 	in.SetStyles(st)
 
 	b := browserModel{
-		theme: theme, ctx: ctx, res: res, tree: tree,
+		theme: theme, ctx: ctx, be: be, res: res, tree: tree,
 		ix: newIndex(tree), sel: NewSelection(), lazy: tree.Lazy(),
-		input: in, width: w, height: h,
+		input: in, width: w, height: h, pv: newPreview(theme),
 	}
 	b.showDir(dir, "")
 	return b
@@ -120,7 +126,38 @@ func (b *browserModel) visible() int {
 func (b *browserModel) setSize(w, h int) {
 	b.width, b.height = w, h
 	b.clamp()
+	b.pv.scrollBy(0, b.previewRows())
 }
+
+// resize applies a new window size. A Markdown preview wraps to the pane, so it
+// is rendered again (from the cached content, with no request).
+func (b *browserModel) resize(w, h int) tea.Cmd {
+	b.setSize(w, h)
+	if b.pv.state == pvReady && b.pv.wraps && b.previewTextWidth() != b.pv.renderW {
+		return renderCmd(b.pv.key, b.pv.file.Path, b.pv.raw, b.previewTextWidth(), b.theme.Color)
+	}
+	return nil
+}
+
+// paneWidths returns the widths of the list and preview panes (the preview is
+// dropped on narrow windows).
+func (b browserModel) paneWidths() (lw, rw int) {
+	inner := b.width - 2
+	if inner >= 56 {
+		lw = (inner - 1) * 11 / 20
+		return lw, inner - 1 - lw
+	}
+	return inner, 0
+}
+
+func (b browserModel) previewTextWidth() int {
+	_, rw := b.paneWidths()
+	return max(rw-2, 10)
+}
+
+// previewRows is how many lines of content the preview pane shows (below its
+// two header lines).
+func (b browserModel) previewRows() int { return max(b.listRows()-2, 1) }
 
 func (b *browserModel) clamp() {
 	if b.ix == nil { // no repository loaded yet (e.g. a resize before the first load finishes)
@@ -148,11 +185,37 @@ func scrollTo(cursor, offset, visible, n int) int {
 	return max(min(offset, max(n-visible, 0)), 0)
 }
 
+// update handles a message and then points the preview at whatever is now
+// under the cursor.
 func (b browserModel) update(msg tea.Msg) (browserModel, tea.Cmd) {
+	b, cmd := b.handle(msg)
+	if pc := b.syncPreview(); pc != nil {
+		cmd = tea.Batch(cmd, pc)
+	}
+	return b, cmd
+}
+
+func (b browserModel) handle(msg tea.Msg) (browserModel, tea.Cmd) {
 	switch msg := msg.(type) {
 	case dirLoadedMsg:
 		return b.onDirLoaded(msg)
+	case previewDebounceMsg:
+		return b.onDebounce(msg)
+	case previewFetchedMsg:
+		return b.onFetched(msg)
+	case previewRenderedMsg:
+		return b.onRendered(msg)
+	case spinner.TickMsg:
+		if b.pv.state != pvLoading {
+			return b, nil
+		}
+		var cmd tea.Cmd
+		b.pv.spinner, cmd = b.pv.spinner.Update(msg)
+		return b, cmd
 	case tea.KeyPressMsg:
+		if b.previewKey(msg) {
+			return b, nil
+		}
 		if b.filtering {
 			return b.updateFilter(msg)
 		}
@@ -194,10 +257,166 @@ func (b browserModel) updateNormal(k tea.KeyPressMsg) (browserModel, tea.Cmd) {
 			b.sel.Toggle(b.ix, rows[b.cursor].e.Path)
 		}
 	case "/":
+		b.pv.focused = false
 		b.startFilter()
 	}
 	b.clamp()
 	return b, cmd
+}
+
+// previewKey handles the keys that scroll the preview. shift+↑/↓ always do,
+// and ctrl+d/ctrl+u too except in the filter, where they edit the text; tab
+// moves focus to the preview, where the plain movement keys scroll it, and esc
+// or tab hand focus back. It reports whether the key was consumed.
+func (b *browserModel) previewKey(k tea.KeyPressMsg) bool {
+	rows := b.previewRows()
+	switch k.String() {
+	case "shift+down":
+		b.pv.scrollBy(1, rows)
+		return true
+	case "shift+up":
+		b.pv.scrollBy(-1, rows)
+		return true
+	}
+	if b.filtering {
+		// ctrl+d and ctrl+u keep editing the filter text (delete, clear line).
+		return false
+	}
+	switch k.String() {
+	case "ctrl+d":
+		b.pv.scrollBy(max(rows/2, 1), rows)
+		return true
+	case "ctrl+u":
+		b.pv.scrollBy(-max(rows/2, 1), rows)
+		return true
+	}
+	if k.String() == "tab" {
+		b.pv.focused = !b.pv.focused
+		return true
+	}
+	if !b.pv.focused {
+		return false
+	}
+	switch k.String() {
+	case "down", "j":
+		b.pv.scrollBy(1, rows)
+	case "up", "k":
+		b.pv.scrollBy(-1, rows)
+	case "pgdown":
+		b.pv.scrollBy(rows, rows)
+	case "pgup":
+		b.pv.scrollBy(-rows, rows)
+	case "home", "g":
+		b.pv.scroll = 0
+	case "end", "G":
+		b.pv.scroll = b.pv.maxScroll(rows)
+	case "esc":
+		b.pv.focused = false
+	default:
+		return false
+	}
+	return true
+}
+
+// syncPreview points the preview at the item under the cursor. Folders and
+// notes are shown at once from the tree; a file waits out the debounce first.
+func (b *browserModel) syncPreview() tea.Cmd {
+	e, up, ok := b.current()
+	key := ""
+	switch {
+	case !ok:
+	case up:
+		key = "up:" + b.dir
+	case e.IsDir():
+		key = fmt.Sprintf("dir:%s#%d", e.Path, b.ixGen)
+	default:
+		key = "file:" + e.Path + "@" + e.SHA
+	}
+	if key == b.pv.key {
+		return nil
+	}
+	b.pv.reset(key)
+	switch {
+	case !ok:
+		return nil
+	case up:
+		b.pv.state, b.pv.note = pvNote, "Parent folder · "+parentLabel(b.dir)
+	case e.IsDir():
+		switch {
+		case !b.ix.loaded[e.Path]:
+			b.pv.state, b.pv.note = pvNote, "not opened yet · press enter to open it"
+		default:
+			b.pv.listing, b.pv.more = listingFor(b.ix, e.Path, b.infoFor)
+			b.pv.state = pvList
+			if len(b.pv.listing) == 0 {
+				b.pv.state, b.pv.note = pvNote, "empty folder"
+			}
+		}
+	default:
+		b.pv.file = e
+		if act, note := planPreview(e); act == actNote {
+			b.pv.state, b.pv.note = pvNote, note
+			return nil
+		}
+		b.pv.state = pvWaiting
+		return debounceCmd(b.pv.seq, key)
+	}
+	return nil
+}
+
+// onDebounce starts the work for a file the cursor has rested on: the cache
+// answers if it can, otherwise the file is fetched.
+func (b browserModel) onDebounce(msg previewDebounceMsg) (browserModel, tea.Cmd) {
+	if msg.seq != b.pv.seq || msg.key != b.pv.key || b.pv.state != pvWaiting {
+		return b, nil // the cursor moved on
+	}
+	b.pv.state = pvLoading
+	if data, ok := b.pv.cache.get(b.pv.file.SHA); ok {
+		b.pv.raw = data
+		return b, renderCmd(b.pv.key, b.pv.file.Path, data, b.previewTextWidth(), b.theme.Color)
+	}
+	ctx, cancel := context.WithCancel(b.ctx)
+	b.pv.cancel = cancel
+	return b, tea.Batch(b.pv.spinner.Tick, fetchPreviewCmd(ctx, b.be, b.res, b.pv.file, b.pv.key))
+}
+
+func (b browserModel) onFetched(msg previewFetchedMsg) (browserModel, tea.Cmd) {
+	if msg.err == nil && !msg.binary && !msg.large {
+		b.pv.cache.put(msg.sha, msg.data) // useful even if the cursor has moved on
+	}
+	if msg.key != b.pv.key {
+		return b, nil // stale: that file is no longer under the cursor
+	}
+	b.pv.cancel = nil
+	switch {
+	case msg.err != nil:
+		if errors.Is(msg.err, context.Canceled) && b.ctx.Err() != nil {
+			return b, nil
+		}
+		b.pv.state, b.pv.err = pvError, msg.err.Error()
+	case msg.binary:
+		b.pv.state, b.pv.note = pvNote, "binary · "+humanize.Size(b.pv.file.Size)
+	case msg.large:
+		b.pv.state, b.pv.note = pvNote, "large file · "+humanize.Size(b.pv.file.Size)
+	default:
+		b.pv.raw = msg.data
+		return b, renderCmd(b.pv.key, b.pv.file.Path, msg.data, b.previewTextWidth(), b.theme.Color)
+	}
+	return b, nil
+}
+
+func (b browserModel) onRendered(msg previewRenderedMsg) (browserModel, tea.Cmd) {
+	if msg.key != b.pv.key {
+		return b, nil
+	}
+	b.pv.lines, b.pv.lang, b.pv.renderW = msg.lines, msg.lang, msg.width
+	b.pv.wraps = msg.lang == "markdown"
+	b.pv.state = pvReady
+	b.pv.scrollBy(0, b.previewRows())
+	if b.pv.wraps && b.previewTextWidth() != msg.width { // resized while rendering
+		return b, renderCmd(b.pv.key, b.pv.file.Path, b.pv.raw, b.previewTextWidth(), b.theme.Color)
+	}
+	return b, nil
 }
 
 // openCursor enters the folder under the cursor, going up for "..". In a lazy
@@ -257,6 +476,7 @@ func (b browserModel) onDirLoaded(msg dirLoadedMsg) (browserModel, tea.Cmd) {
 		return b, nil
 	}
 	b.ix = newIndex(b.tree)
+	b.ixGen++
 	if b.filtering {
 		b.refilter()
 	}
@@ -341,12 +561,12 @@ func (b browserModel) keys() help.KeyMap {
 	if b.filtering {
 		return screenKeys{
 			short: []key.Binding{keyFilMove, keySelect, keyJump, keyClear, keyHelp, keyQuit},
-			extra: []key.Binding{keyPage},
+			extra: []key.Binding{keyPage, keyScroll},
 		}
 	}
 	return screenKeys{
 		short: []key.Binding{keyMove, keySelect, keyEnter, keyUpDir, keyFilter, keyBack, keyHelp, keyQuitQ},
-		extra: []key.Binding{keyPage, keyEnds},
+		extra: []key.Binding{keyPage, keyEnds, keyTab, keyScroll},
 	}
 }
 
@@ -359,11 +579,7 @@ func (b browserModel) view() string {
 		return b.theme.Subtle.Render(fmt.Sprintf("Window too small (%d×%d): need at least %d×%d", w, h, minFrameW, minFrameH))
 	}
 	inner := w - 2
-	lw, rw := inner, 0
-	if inner >= 56 {
-		lw = (inner - 1) * 11 / 20
-		rw = inner - 1 - lw
-	}
+	lw, rw := b.paneWidths()
 	n := b.listRows()
 	left := b.leftLines(lw, n)
 	var right []string
@@ -469,10 +685,13 @@ func (b browserModel) statusLine(w int) string {
 
 func (b browserModel) hintLine() string {
 	hint := func(k, d string) string { return b.theme.Accent.Render(k) + " " + b.theme.Subtle.Render(d) }
-	if b.filtering {
+	switch {
+	case b.filtering:
 		return strings.Join([]string{hint("↑/↓", "move"), hint("space", "select"), hint("enter", "jump"), hint("esc", "clear")}, "  ")
+	case b.pv.focused:
+		return strings.Join([]string{hint("↑/↓", "scroll"), hint("ctrl+d/u", "half page"), hint("space", "select"), hint("tab/esc", "back to list")}, "  ")
 	}
-	return strings.Join([]string{hint("space", "select"), hint("enter", "open"), hint("backspace", "up"), hint("/", "filter")}, "  ")
+	return strings.Join([]string{hint("space", "select"), hint("enter", "open"), hint("backspace", "up"), hint("/", "filter"), hint("tab", "preview")}, "  ")
 }
 
 var glyphs = map[SelState]string{SelNone: " ", SelPartial: "◐", SelAll: "●"}
@@ -613,41 +832,115 @@ func (b browserModel) renderRow(w int, cursor bool, state SelState, label, info 
 	return fitTo(line, w)
 }
 
-// rightLines draws the info pane for the item under the cursor.
+// rightLines draws the preview pane: a title line, a description line and the
+// content, n lines of exactly w cells.
 func (b browserModel) rightLines(w, n int) []string {
-	var lines []string
-	add := func(s string) { lines = append(lines, " "+fitTo(s, w-2)+" ") }
+	rows := max(n-2, 1)
+	textW := w - 2
+	line := func(s string) string { return " " + fitTo(s, textW) + " " }
+	blank := repeat(" ", w)
+
+	out := make([]string, 0, n)
 	e, up, ok := b.current()
-	switch {
-	case !ok:
-	case up:
-		add(b.theme.Title.Render("Parent folder"))
-		add(b.theme.Subtle.Render(parentLabel(b.dir)))
-	default:
-		add(b.theme.Title.Render(baseLabel(e)))
-		add(b.theme.Subtle.Render(b.describe(e)))
-		if b.filtering {
-			add(b.theme.Subtle.Render("in " + parentLabel2(e.Path)))
+	if !ok {
+		for len(out) < n {
+			out = append(out, blank)
 		}
+		return out
+	}
+
+	title := baseLabel(e)
+	desc := b.describe(e)
+	switch {
+	case up:
+		title, desc = "Parent folder", parentLabel(b.dir)
+	case b.filtering:
+		title = pathLabel(e) // in the filter the name alone is ambiguous
+	}
+	if b.pv.state == pvReady && b.pv.lang != "" && !up && !e.IsDir() {
+		desc += " · " + b.pv.lang
+	}
+	marker := ""
+	if !up {
 		switch b.sel.State(b.ix, e.Path) {
 		case SelAll:
-			add(b.theme.Selected.Render("● selected"))
+			marker = "● selected"
 		case SelPartial:
-			add(b.theme.Selected.Render("◐ partly selected"))
+			marker = "◐ partly selected"
 		}
 	}
-	for len(lines) < n {
-		lines = append(lines, repeat(" ", w))
+
+	total := len(b.pv.lines)
+	if b.pv.state == pvList {
+		total = len(b.pv.listing)
+		if b.pv.more > 0 {
+			total++
+		}
 	}
-	return lines[:n]
+	indicator := marker
+	if total > rows {
+		pct := fmt.Sprintf("%d%%", min((b.pv.scroll+rows)*100/total, 100))
+		indicator = strings.TrimSpace(marker + " " + pct)
+	}
+	titleStyle := b.theme.Title
+	if b.pv.focused {
+		title, titleStyle = "▸ "+title, b.theme.Selected
+	}
+	room := textW - ansi.StringWidth(indicator) - 1
+	if ansi.StringWidth(title) > room {
+		r := []rune(title)
+		title = "…" + string(r[max(len(r)-(room-1), 0):])
+	}
+	out = append(out, " "+alignRight(titleStyle.Render(title), b.theme.Selected.Render(indicator), textW)+" ")
+	out = append(out, line(b.theme.Subtle.Render(desc)))
+
+	for _, l := range b.previewContent(textW, rows) {
+		out = append(out, line(l))
+	}
+	for len(out) < n {
+		out = append(out, blank)
+	}
+	return out[:n]
 }
 
-// parentLabel2 names the folder that contains the path p.
-func parentLabel2(p string) string {
-	if d := parentOf(p); d != "" {
-		return "/" + d
+// previewContent returns the styled content lines for the preview's state.
+func (b browserModel) previewContent(w, rows int) []string {
+	p := b.pv
+	switch p.state {
+	case pvLoading:
+		return []string{p.spinner.View() + " " + b.theme.Subtle.Render("loading…")}
+	case pvError:
+		// Errors can be long (a rate limit says when it resets): wrap, never cut.
+		var out []string
+		for _, l := range strings.Split(ansi.Wrap("✗ "+p.err, w, ""), "\n") {
+			out = append(out, b.theme.Error.Render(l))
+		}
+		return append(out, "", b.theme.Subtle.Render("move away and back to try again"))
+	case pvNote:
+		var out []string
+		for _, l := range strings.Split(ansi.Wrap(p.note, w, ""), "\n") {
+			out = append(out, b.theme.Subtle.Render(l))
+		}
+		return out
+	case pvList:
+		var out []string
+		end := min(p.scroll+rows, len(p.listing))
+		for _, it := range p.listing[p.scroll:end] {
+			name := it.name
+			if strings.HasSuffix(name, "/") {
+				name = b.theme.Accent.Render(name)
+			}
+			out = append(out, alignRight(name, b.theme.Subtle.Render(it.info), w))
+		}
+		if p.more > 0 && end == len(p.listing) && len(out) < rows {
+			out = append(out, b.theme.Subtle.Render(fmtMore(p.more)))
+		}
+		return out
+	case pvReady:
+		end := min(p.scroll+rows, len(p.lines))
+		return p.lines[p.scroll:end]
 	}
-	return "the repository root"
+	return nil
 }
 
 func parentLabel(dir string) string {

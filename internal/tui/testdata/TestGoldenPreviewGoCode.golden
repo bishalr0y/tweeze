@@ -1,0 +1,24 @@
+╭─ o/p ───────────────────────────────────────────────────── ⎇ main (b0d8bc2) ─╮
+│ /                                                                            │
+├──────────────────────────────────────────┬───────────────────────────────────┤
+│     sub/                         2 files │ main.go                           │
+│     vendor/                      0 files │ file · 75 B · go                  │
+│     README.md                      174 B │ package main                      │
+│     big.txt                         2 MB │                                   │
+│     blob.dat                         7 B │ // main prints a greeting.        │
+│     empty.txt                        0 B │ func main() {                     │
+│     link                         symlink │     println("hello")              │
+│     logo.png                        16 B │ }                                 │
+│ ▸   main.go                         75 B │                                   │
+│     notes.txt                       11 B │                                   │
+│     zcopy.go                        75 B │                                   │
+│                                          │                                   │
+│                                          │                                   │
+│                                          │                                   │
+│                                          │                                   │
+│                                          │                                   │
+│                                          │                                   │
+├──────────────────────────────────────────┴───────────────────────────────────┤
+│ nothing selected                                            / filter  ? help │
+│ space select  enter open  backspace up  / filter  tab preview                │
+╰──────────────────────────────────────────────────────────────────────────────╯

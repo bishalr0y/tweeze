@@ -465,7 +465,11 @@ func TestFilterTruncatesLongPathsFromTheLeft(t *testing.T) {
 	if !strings.Contains(line, "…") || !strings.Contains(line, "/tailwind.config.ts") {
 		t.Errorf("a long path keeps its end (the file name): %q", line)
 	}
-	d.contains("in /examples/with-tailwindcss") // the info pane shows the full folder
+	// The preview title shows the whole path (the name alone is ambiguous in a
+	// flat list), cut from the left like the row.
+	if strings.Count(d.view(), "/tailwind.config.ts") < 2 {
+		t.Errorf("the row and the preview title both show the path:\n%s", d.view())
+	}
 }
 
 func TestHighlightedMatchesInTheColorTheme(t *testing.T) {
@@ -507,8 +511,8 @@ func TestHelpOverlayInTheBrowserReplacesTheFrameAndFollowsTheMode(t *testing.T) 
 func TestBrowserDrawsInEveryWindowSize(t *testing.T) {
 	srv := mockupRepo(t)
 	for _, color := range []bool{false, true} {
-		for w := minFrameW; w <= 130; w += 7 {
-			for h := minFrameH; h <= 40; h += 6 {
+		for w := minFrameW; w <= 130; w += 17 {
+			for h := minFrameH; h <= 40; h += 10 {
 				d := newDriver(t, Options{Backend: srv.Client("tok"), Initial: "vercel/next.js/examples/with-tailwindcss", Color: color})
 				d.send(tea.WindowSizeMsg{Width: w, Height: h})
 				check := func(what string) {

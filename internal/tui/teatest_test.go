@@ -129,3 +129,27 @@ func TestProgramSelectionAndFilterEndToEnd(t *testing.T) {
 	tm.Send(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
 	tm.WaitFinished(t, teatest.WithFinalTimeout(5*time.Second))
 }
+
+func TestProgramPreviewEndToEnd(t *testing.T) {
+	srv := previewRepo(t)
+	tm := teatest.NewTestModel(t, New(Options{Backend: srv.Client("tok"), Initial: "o/p"}), teatest.WithInitialTermSize(100, 30))
+	t.Cleanup(func() { _ = tm.Quit() })
+
+	scr := newTermView(t, tm)
+	scr.waitFor("main.go")
+	// Down to main.go (the ninth row): the file is fetched after the debounce and shown.
+	for i := 0; i < 8; i++ {
+		tm.Send(tea.KeyPressMsg{Code: tea.KeyDown})
+	}
+	scr.waitFor("package main")
+	scr.waitFor("· go")
+
+	// Tab focuses the preview; the arrows then scroll it, and esc gives focus back.
+	tm.Send(tea.KeyPressMsg{Code: tea.KeyTab})
+	scr.waitFor("scroll")
+	tm.Send(tea.KeyPressMsg{Code: tea.KeyEscape})
+	scr.waitFor("tab")
+
+	tm.Send(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
+	tm.WaitFinished(t, teatest.WithFinalTimeout(5*time.Second))
+}

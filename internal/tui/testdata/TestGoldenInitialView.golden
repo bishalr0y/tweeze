@@ -3,8 +3,8 @@
 ├──────────────────────────────────────────┬───────────────────────────────────┤
 │ ▸   examples/                    9 files │ examples/                         │
 │     packages/                    2 files │ folder · 9 files · 22 KB          │
-│     LICENSE                       1.1 KB │                                   │
-│     README.md                       2 KB │                                   │
+│     LICENSE                       1.1 KB │ with-redux/                1 file │
+│     README.md                       2 KB │ with-tailwindcss/         8 files │
 │     package.json                   600 B │                                   │
 │                                          │                                   │
 │                                          │                                   │
@@ -20,5 +20,5 @@
 │                                          │                                   │
 ├──────────────────────────────────────────┴───────────────────────────────────┤
 │ nothing selected                                            / filter  ? help │
-│ space select  enter open  backspace up  / filter                             │
+│ space select  enter open  backspace up  / filter  tab preview                │
 ╰──────────────────────────────────────────────────────────────────────────────╯

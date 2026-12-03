@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path"
 	"strings"
 
@@ -131,8 +132,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width, m.height = msg.Width, msg.Height
 		m.prompt.setSize(m.width)
 		m.help.SetWidth(m.width)
-		m.browser.setSize(m.width, m.browserHeight())
-		return m, nil
+		return m, m.browser.resize(m.width, m.browserHeight())
 
 	case tea.KeyPressMsg:
 		if cmd, handled := m.handleGlobalKey(msg); handled {
@@ -195,6 +195,9 @@ func (m *Model) handleGlobalKey(k tea.KeyPressMsg) (tea.Cmd, bool) {
 	case screenBrowser:
 		if m.browser.filtering {
 			return nil, false // esc clears the filter and q is text
+		}
+		if m.browser.pv.focused && k.String() == "esc" {
+			return nil, false // esc hands focus back from the preview
 		}
 		switch k.String() {
 		case "esc":
@@ -282,14 +285,15 @@ func (m *Model) onLoaded(msg loadedMsg) (tea.Model, tea.Cmd) {
 		m.prompt.setError(msg.err.Error())
 		return m, m.prompt.focus()
 	}
-	m.browser = newBrowser(m.theme, m.ctx, msg.res, msg.tree, msg.dir, m.width, m.browserHeight())
+	m.browser = newBrowser(m.theme, m.ctx, m.opts.Backend, msg.res, msg.tree, msg.dir, m.width, m.browserHeight())
+	previewCmd := m.browser.syncPreview()
 	m.screen = screenBrowser
 	repo := msg.res.Owner + "/" + msg.res.Repo
 	recent := m.recent
-	return m, func() tea.Msg {
+	return m, tea.Batch(previewCmd, func() tea.Msg {
 		_ = recent.Add(repo)
 		return recentSavedMsg{list: recent.List()}
-	}
+	})
 }
 
 // browserHeight is the height of the browser frame: the whole window, less the
@@ -347,7 +351,7 @@ func (m *Model) View() tea.View {
 		// The browser draws its own status and key hints; the help overlay
 		// replaces its frame rather than growing the screen.
 		if m.showHelp {
-			parts = append(parts, helpBox(m.theme, "Keys", m.help.View(m.currentKeys()), m.width, m.browserHeight()))
+			parts = append(parts, helpBox(m.theme, "Keys", bindingList(m.currentKeys()), m.width, m.browserHeight()))
 		} else {
 			parts = append(parts, m.browser.view())
 		}
@@ -371,4 +375,19 @@ func (m *Model) shortHelp() string {
 	h := m.help
 	h.ShowAll = false
 	return h.View(m.currentKeys())
+}
+
+// bindingList lays every key binding out as one "key  description" line each.
+func bindingList(k help.KeyMap) string {
+	var lines []string
+	for _, group := range k.FullHelp() {
+		for _, b := range group {
+			if !b.Enabled() {
+				continue
+			}
+			h := b.Help()
+			lines = append(lines, fmt.Sprintf("%-24s %s", h.Key, h.Desc))
+		}
+	}
+	return strings.Join(lines, "\n")
 }
