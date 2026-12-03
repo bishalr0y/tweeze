@@ -2,19 +2,21 @@
 
 Pull **parts** of GitHub repositories (a folder, a single file) onto disk, from the terminal.
 
+![Browsing vercel/next.js in tweeze: jump to a folder, preview its README, pick three files, download them](demo/browse.gif)
+
+- **Browse and pick.** `tweeze browse owner/repo` opens the repository in your terminal: search every file, preview markdown and highlighted code, pick what you want, press `d`.
+- **Or just get it.** `tweeze get owner/repo/path` downloads a folder or file in one command, in parallel, with no clone and no setup.
+- **Private repos just work.** tweeze reuses your `gh` login or `GITHUB_TOKEN`. Files are written atomically and verified against git's own hashes; existing files are never overwritten unless you say so.
+
 ```console
-$ tweeze get vercel/next.js/examples/with-tailwindcss
-→ vercel/next.js @ canary (3f9c2a1)  examples/with-tailwindcss
-  14 files, 182 KB → ./with-tailwindcss
-  ████████████████████████████░░  12/14  156 KB
-✓ 14 files downloaded in 1.2s
+$ tweeze get vercel/next.js/examples/blog-starter@v15.0.0
+→ vercel/next.js @ v15.0.0 (51bfe3c)  examples/blog-starter
+  53 files, 355 KB → ./blog-starter
+  ████████████████████████████░░  45/53  301 KB
+✓ 53 files downloaded in 2.9s
 ```
 
-- **No clone, no setup.** Downloads only what you ask for, in parallel, straight from GitHub.
-- **Private repos just work.** tweeze reuses your `gh` login or `GITHUB_TOKEN`.
-- **Safe by default.** Files are written atomically and verified against git's own hashes; existing files are never overwritten unless you say so.
-
-> **Status:** v0.1.0 is the plain CLI (`get`, `auth status`). A terminal browser for picking files, and tracking downloads so they can be updated when upstream changes, are on the way.
+> **Status:** `get`, `auth` and the terminal browser (`browse`) are the headline. Commands that track downloads so they can be updated when upstream changes (`add`, `status`, `diff`, `update`, `remove`) are in too; see `tweeze --help`, with a full guide to come.
 
 ## Install
 
@@ -31,6 +33,33 @@ go install github.com/bishalr0y/tweeze/cmd/tweeze@latest
 ```
 
 **Binaries** for Linux, macOS and Windows (amd64 and arm64) are attached to every [release](https://github.com/bishalr0y/tweeze/releases).
+
+## The terminal browser
+
+```sh
+tweeze browse vercel/next.js            # or: tweeze browse vercel/next.js@v15.0.0
+tweeze                                  # in a terminal: a prompt, with recent repositories listed
+```
+
+Any [source](#sources) works, and a path opens the browser in that folder. It needs an interactive terminal; use `get` in scripts.
+
+| Key | Does |
+|---|---|
+| `↑` `↓` / `j` `k` | move (`pgup` `pgdn` page, `g` `G` first / last) |
+| `enter` `→` `l` | open the folder (on `..`: go up) |
+| `←` `h` `backspace` | up one folder |
+| `space` | select or unselect (a folder selects everything in it) |
+| `/` | filter **every file in the repository**, fuzzy; `enter` jumps to the match, `space` selects it, `esc` clears |
+| `tab` | move focus to the preview, where `↑` `↓` scroll; `tab` or `esc` goes back |
+| `shift+↑` `shift+↓`, `ctrl+d` `ctrl+u` | scroll the preview without leaving the list |
+| `b` | switch branch or tag (fuzzy; type any ref or commit and press `enter`) |
+| `d` | download the selection, or the item under the cursor if nothing is selected |
+| `?` | show every key |
+| `esc` / `q` | back to the repository prompt / quit |
+
+The preview renders markdown, highlights code, and says `binary` or `large file` instead of downloading those. Contents are fetched after the cursor rests for a moment and cached, so scrolling a long list costs nothing.
+
+On `d` you choose the destination (prefilled like `get`; `tab` completes folder names). Several selected items keep their layout relative to their common folder. Existing files are listed first, and are replaced only if you press `o`. `esc` cancels a running download and leaves no partial files.
 
 ## Usage
 
@@ -105,12 +134,23 @@ Rate limit:   4948/5000 requests remaining, resets at 13:48:27 IST (in 21m18s)
 
 Run `gh auth login` or set `GITHUB_TOKEN` to lift the anonymous limit and reach private repositories. For a fine-grained token, read-only access to **Contents** and **Metadata** of the repositories you need is enough.
 
+## Shell completion and man pages
+
+Homebrew installs both. Otherwise:
+
+```sh
+source <(tweeze completion zsh)       # also: bash, fish, powershell
+```
+
+Completion knows your tracked destinations (for `update`, `diff`, `remove`) and recently opened repositories, from local files only. Man pages (`man tweeze`) ship in the release archives.
+
 ## Development
 
 ```sh
 make build   # ./tweeze
 make test    # go test -race ./...
 make lint    # go vet + golangci-lint
+make demo    # re-record demo/browse.gif (needs vhs and a GitHub token)
 ```
 
 Tests run against an in-memory fake of GitHub and never touch the network.
