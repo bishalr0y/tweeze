@@ -395,7 +395,7 @@ func (c *countingReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
-func fetch(t *testing.T, f fakeContent) previewFetchedMsg {
+func fetchHead(t *testing.T, f fakeContent) previewFetchedMsg {
 	t.Helper()
 	msg := fetchPreviewCmd(context.Background(), f, github.Resolved{Owner: "o", Repo: "r", Commit: "c"}, blob("f.txt", 10), "k")()
 	m, ok := msg.(previewFetchedMsg)
@@ -409,7 +409,7 @@ func TestFetchPreviewReadsOnlyTheHeadOfABinaryFile(t *testing.T) {
 	var read int
 	// A 50 MB "file" that starts with a NUL byte.
 	body := io.MultiReader(strings.NewReader("\x00header"), io.LimitReader(zeros{}, 50<<20))
-	m := fetch(t, fakeContent{body: body, read: &read})
+	m := fetchHead(t, fakeContent{body: body, read: &read})
 	if !m.binary || m.data != nil || m.err != nil {
 		t.Errorf("msg = %+v", m)
 	}
@@ -429,28 +429,28 @@ func (zeros) Read(p []byte) (int, error) {
 
 func TestFetchPreviewTextAndLimits(t *testing.T) {
 	t.Run("a small text file", func(t *testing.T) {
-		m := fetch(t, fakeContent{body: strings.NewReader("hello\n")})
+		m := fetchHead(t, fakeContent{body: strings.NewReader("hello\n")})
 		if string(m.data) != "hello\n" || m.binary || m.large || m.sha != "abc" {
 			t.Errorf("msg = %+v", m)
 		}
 	})
 	t.Run("a file bigger than the sniff", func(t *testing.T) {
 		text := strings.Repeat("0123456789\n", 5000) // 55 KB
-		m := fetch(t, fakeContent{body: strings.NewReader(text)})
+		m := fetchHead(t, fakeContent{body: strings.NewReader(text)})
 		if string(m.data) != text {
 			t.Errorf("got %d bytes, want %d", len(m.data), len(text))
 		}
 	})
 	t.Run("NUL after the sniffed head is not binary", func(t *testing.T) {
 		text := strings.Repeat("a", sniffBytes+10) + "\x00tail"
-		m := fetch(t, fakeContent{body: strings.NewReader(text)})
+		m := fetchHead(t, fakeContent{body: strings.NewReader(text)})
 		if m.binary || len(m.data) != len(text) {
 			t.Errorf("binary=%v len=%d", m.binary, len(m.data))
 		}
 	})
 	t.Run("a file that is bigger than the tree said stops at 1 MB", func(t *testing.T) {
 		var read int
-		m := fetch(t, fakeContent{body: io.LimitReader(zeros{}, 40<<20), read: &read})
+		m := fetchHead(t, fakeContent{body: io.LimitReader(zeros{}, 40<<20), read: &read})
 		if !m.large || m.data != nil {
 			t.Errorf("msg = %+v", m)
 		}
@@ -459,20 +459,20 @@ func TestFetchPreviewTextAndLimits(t *testing.T) {
 		}
 	})
 	t.Run("exactly 1 MB is fine", func(t *testing.T) {
-		m := fetch(t, fakeContent{body: io.LimitReader(zeros{}, maxPreviewBytes)})
+		m := fetchHead(t, fakeContent{body: io.LimitReader(zeros{}, maxPreviewBytes)})
 		if m.large || len(m.data) != maxPreviewBytes {
 			t.Errorf("large=%v len=%d", m.large, len(m.data))
 		}
 	})
 	t.Run("errors", func(t *testing.T) {
 		boom := errors.New("boom")
-		if m := fetch(t, fakeContent{err: boom}); !errors.Is(m.err, boom) {
+		if m := fetchHead(t, fakeContent{err: boom}); !errors.Is(m.err, boom) {
 			t.Errorf("open error: %+v", m)
 		}
-		if m := fetch(t, fakeContent{body: io.MultiReader(strings.NewReader(strings.Repeat("a", 9000)), errReaderT{boom})}); !errors.Is(m.err, boom) {
+		if m := fetchHead(t, fakeContent{body: io.MultiReader(strings.NewReader(strings.Repeat("a", 9000)), errReaderT{boom})}); !errors.Is(m.err, boom) {
 			t.Errorf("mid-stream error: %+v", m)
 		}
-		if m := fetch(t, fakeContent{body: errReaderT{boom}}); !errors.Is(m.err, boom) {
+		if m := fetchHead(t, fakeContent{body: errReaderT{boom}}); !errors.Is(m.err, boom) {
 			t.Errorf("error in the head: %+v", m)
 		}
 	})

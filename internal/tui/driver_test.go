@@ -27,6 +27,7 @@ type driver struct {
 	t    *testing.T
 	m    *Model
 	quit bool
+	msgs chan tea.Msg // see pump
 }
 
 func newDriver(t *testing.T, opts Options) *driver {
@@ -73,9 +74,23 @@ func (d *driver) run(cmd tea.Cmd) {
 		}
 	case tea.QuitMsg:
 		d.quit = true
-	case loadedMsg, recentSavedMsg, dirLoadedMsg, refsPartMsg, refSwitchedMsg, previewDebounceMsg, previewFetchedMsg, previewRenderedMsg:
-		d.send(msg)
+	default:
+		if isUIMsg(msg) {
+			d.send(msg)
+		}
 	}
+}
+
+// isUIMsg reports whether msg is one of the UI's own messages, as opposed to
+// a timer tick or other noise the tests drop.
+func isUIMsg(msg tea.Msg) bool {
+	switch msg.(type) {
+	case loadedMsg, recentSavedMsg, dirLoadedMsg, refsPartMsg, refSwitchedMsg,
+		previewDebounceMsg, previewFetchedMsg, previewRenderedMsg,
+		startDownloadMsg, dlPlanMsg, dlEventMsg:
+		return true
+	}
+	return false
 }
 
 func (d *driver) view() string { return plain(d.m.View().Content) }

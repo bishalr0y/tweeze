@@ -168,23 +168,11 @@ func skipReason(j Job) string {
 
 // preflight refuses, before writing anything, to clobber existing files.
 func preflight(plan *Plan, force bool) error {
-	var conflicts []string
-	for _, j := range plan.Jobs {
-		if skipReason(j) != "" {
-			continue
-		}
-		st, err := os.Lstat(j.Local)
-		switch {
-		case errors.Is(err, os.ErrNotExist):
-		case err != nil:
-			return fmt.Errorf("checking %s: %w", j.Local, err)
-		case st.IsDir():
-			return fmt.Errorf("cannot write %s: a directory exists at that path", j.Local)
-		case !force:
-			conflicts = append(conflicts, j.Local)
-		}
+	conflicts, err := plan.Conflicts()
+	if err != nil {
+		return err
 	}
-	if len(conflicts) > 0 {
+	if !force && len(conflicts) > 0 {
 		return &ConflictError{Paths: conflicts}
 	}
 	return nil

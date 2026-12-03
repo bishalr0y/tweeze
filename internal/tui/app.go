@@ -50,6 +50,7 @@ const (
 	screenPrompt screen = iota
 	screenLoading
 	screenBrowser
+	screenDownload
 )
 
 // loadedMsg is the result of resolving a source and fetching its tree.
@@ -79,9 +80,11 @@ type Model struct {
 	showHelp      bool
 	banner        bool
 
-	prompt  promptModel
-	loading loadingModel
-	browser browserModel
+	prompt   promptModel
+	loading  loadingModel
+	browser  browserModel
+	download downloadModel
+	dlID     int
 
 	ctx    context.Context
 	loadID int
@@ -132,6 +135,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width, m.height = msg.Width, msg.Height
 		m.prompt.setSize(m.width)
 		m.help.SetWidth(m.width)
+		m.download.setSize(m.width, m.browserHeight())
 		return m, m.browser.resize(m.width, m.browserHeight())
 
 	case tea.KeyPressMsg:
@@ -141,6 +145,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case loadedMsg:
 		return m.onLoaded(msg)
+
+	case startDownloadMsg:
+		return m.beginDownload()
+
+	case dlPlanMsg, dlEventMsg:
+		return m.routeDownload(msg)
 
 	case recentSavedMsg:
 		m.prompt.setRecent(msg.list)
@@ -159,6 +169,38 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.loading, cmd = m.loading.update(msg)
 	case screenBrowser:
 		m.browser, cmd = m.browser.update(msg)
+	case screenDownload:
+		return m.routeDownload(msg)
+	}
+	return m, cmd
+}
+
+// beginDownload opens the download screen for the selection, or for the item
+// under the cursor when nothing is selected.
+func (m *Model) beginDownload() (tea.Model, tea.Cmd) {
+	if m.screen != screenBrowser {
+		return m, nil
+	}
+	paths := m.browser.downloadPaths()
+	if len(paths) == 0 {
+		m.browser.notice = "nothing to download here: select something with space"
+		return m, nil
+	}
+	m.dlID++
+	m.download = newDownload(m.theme, m.ctx, m.opts.Backend, paths, m.dlID, m.width, m.browserHeight())
+	m.screen = screenDownload
+	return m, planCmd(m.ctx, m.browser.tree, m.browser.res, paths, m.dlID)
+}
+
+// routeDownload hands a message to the download screen and, once the screen is
+// finished, returns to the browser with its notice.
+func (m *Model) routeDownload(msg tea.Msg) (tea.Model, tea.Cmd) {
+	var cmd tea.Cmd
+	m.download, cmd = m.download.update(msg)
+	if m.screen == screenDownload && m.download.leave {
+		m.screen = screenBrowser
+		m.browser.notice = m.download.notice
+		m.download = downloadModel{}
 	}
 	return m, cmd
 }
@@ -168,11 +210,22 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m *Model) handleGlobalKey(k tea.KeyPressMsg) (tea.Cmd, bool) {
 	switch k.String() {
 	case "ctrl+c":
+		if m.screen == screenDownload && m.download.busy() {
+			var cmd tea.Cmd
+			m.download, cmd = m.download.update(tea.KeyPressMsg{Code: tea.KeyEscape})
+			return cmd, true // cancel the download; a second ctrl+c quits
+		}
 		m.stopLoading()
+		if m.screen == screenDownload {
+			m.download = m.download.finish("")
+		}
 		return tea.Quit, true
 	case "?":
 		if m.screen == screenBrowser && m.browser.picker != nil {
 			return nil, false // text in the picker
+		}
+		if m.screen == screenDownload && m.download.state == dlForm {
+			return nil, false // text in the destination
 		}
 		m.showHelp = !m.showHelp
 		return nil, true
@@ -209,6 +262,8 @@ func (m *Model) handleGlobalKey(k tea.KeyPressMsg) (tea.Cmd, bool) {
 		case "q":
 			return tea.Quit, true
 		}
+	case screenDownload:
+		return nil, false // the screen has its own esc, and q is text in the destination
 	case screenPrompt:
 		if k.String() == "esc" {
 			return tea.Quit, true
@@ -334,6 +389,8 @@ func (m *Model) currentKeys() help.KeyMap {
 		return m.loading.keys()
 	case screenBrowser:
 		return m.browser.keys()
+	case screenDownload:
+		return m.download.keys()
 	}
 	return m.prompt.keys()
 }
@@ -358,10 +415,16 @@ func (m *Model) View() tea.View {
 		} else {
 			parts = append(parts, m.browser.view())
 		}
+	case screenDownload:
+		if m.showHelp {
+			parts = append(parts, helpBox(m.theme, "Keys", bindingList(m.currentKeys()), m.width, m.browserHeight()))
+		} else {
+			parts = append(parts, m.download.view(m.width, m.browserHeight()))
+		}
 	default:
 		parts = append(parts, m.prompt.view())
 	}
-	if m.screen != screenBrowser {
+	if m.screen != screenBrowser && m.screen != screenDownload {
 		if m.showHelp {
 			parts = append(parts, m.theme.Title.Render("Keys")+"\n"+m.help.View(m.currentKeys()))
 		} else {
