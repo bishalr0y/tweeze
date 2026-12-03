@@ -56,6 +56,10 @@ type browserModel struct {
 	pv    previewModel
 	ixGen int // bumps whenever the index is rebuilt
 
+	picker  *pickerModel // the "switch ref" overlay, when open
+	pickSeq int
+	notice  string // one-off message in the status line, until the next key
+
 	pendingDir string // a folder being loaded (lazy trees)
 	pendingID  int
 	loadErr    string
@@ -199,6 +203,10 @@ func (b browserModel) handle(msg tea.Msg) (browserModel, tea.Cmd) {
 	switch msg := msg.(type) {
 	case dirLoadedMsg:
 		return b.onDirLoaded(msg)
+	case refsPartMsg:
+		return b.onRefs(msg)
+	case refSwitchedMsg:
+		return b.onSwitched(msg)
 	case previewDebounceMsg:
 		return b.onDebounce(msg)
 	case previewFetchedMsg:
@@ -213,6 +221,10 @@ func (b browserModel) handle(msg tea.Msg) (browserModel, tea.Cmd) {
 		b.pv.spinner, cmd = b.pv.spinner.Update(msg)
 		return b, cmd
 	case tea.KeyPressMsg:
+		b.notice = ""
+		if b.picker != nil {
+			return b.updatePicker(msg)
+		}
 		if b.previewKey(msg) {
 			return b, nil
 		}
@@ -220,6 +232,15 @@ func (b browserModel) handle(msg tea.Msg) (browserModel, tea.Cmd) {
 			return b.updateFilter(msg)
 		}
 		return b.updateNormal(msg)
+	}
+	if b.picker != nil { // e.g. a paste
+		before := b.picker.input.Value()
+		var cmd tea.Cmd
+		b.picker.input, cmd = b.picker.input.Update(msg)
+		if b.picker.input.Value() != before {
+			b.picker.refilter()
+		}
+		return b, cmd
 	}
 	if b.filtering { // e.g. a paste
 		before := b.input.Value()
@@ -259,6 +280,8 @@ func (b browserModel) updateNormal(k tea.KeyPressMsg) (browserModel, tea.Cmd) {
 	case "/":
 		b.pv.focused = false
 		b.startFilter()
+	case "b":
+		cmd = b.openPicker()
 	}
 	b.clamp()
 	return b, cmd
@@ -565,7 +588,7 @@ func (b browserModel) keys() help.KeyMap {
 		}
 	}
 	return screenKeys{
-		short: []key.Binding{keyMove, keySelect, keyEnter, keyUpDir, keyFilter, keyBack, keyHelp, keyQuitQ},
+		short: []key.Binding{keyMove, keySelect, keyEnter, keyUpDir, keyFilter, keyRef, keyBack, keyHelp, keyQuitQ},
 		extra: []key.Binding{keyPage, keyEnds, keyTab, keyScroll},
 	}
 }
@@ -608,7 +631,12 @@ func (b browserModel) view() string {
 	out = append(out, edge+" "+fitTo(b.statusLine(inner-2), inner-2)+" "+edge)
 	out = append(out, edge+" "+fitTo(b.hintLine(), inner-2)+" "+edge)
 	out = append(out, bd.Render(bBL+repeat(bH, inner)+bBR))
-	return strings.Join(out, "\n")
+	view := strings.Join(out, "\n")
+	if b.picker != nil {
+		_, _, y := pickerRect(w, h)
+		view = overlay(view, b.picker.view(w, h), w, y)
+	}
+	return view
 }
 
 // titleLine draws "╭─ owner/repo ───── ⎇ ref (sha) ─╮" in exactly w cells. When
@@ -675,6 +703,8 @@ func (b browserModel) statusLine(w int) string {
 		right = "/ filter  ? help"
 	}
 	switch {
+	case b.notice != "":
+		left = b.theme.Accent.Render(b.notice)
 	case b.loadErr != "":
 		left = b.theme.Error.Render("✗ " + b.loadErr)
 	case b.pendingDir != "":
@@ -691,7 +721,7 @@ func (b browserModel) hintLine() string {
 	case b.pv.focused:
 		return strings.Join([]string{hint("↑/↓", "scroll"), hint("ctrl+d/u", "half page"), hint("space", "select"), hint("tab/esc", "back to list")}, "  ")
 	}
-	return strings.Join([]string{hint("space", "select"), hint("enter", "open"), hint("backspace", "up"), hint("/", "filter"), hint("tab", "preview")}, "  ")
+	return strings.Join([]string{hint("space", "select"), hint("enter", "open"), hint("backspace", "up"), hint("/", "filter"), hint("b", "ref"), hint("tab", "preview")}, "  ")
 }
 
 var glyphs = map[SelState]string{SelNone: " ", SelPartial: "◐", SelAll: "●"}

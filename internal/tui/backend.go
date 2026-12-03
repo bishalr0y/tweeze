@@ -20,6 +20,12 @@ type Backend interface {
 	Tree(ctx context.Context, owner, repo, commit string) (*github.Tree, error)
 	// FileContent streams a file at a commit, for the preview.
 	FileContent(ctx context.Context, owner, repo, commit, path string) (io.ReadCloser, error)
+	// Branches and Tags list the refs for the ref picker, capped at
+	// github.MaxRefs each.
+	Branches(ctx context.Context, owner, repo string) (github.RefList, error)
+	Tags(ctx context.Context, owner, repo string) (github.RefList, error)
+	// DefaultBranch names the branch the picker lists first.
+	DefaultBranch(ctx context.Context, owner, repo string) (string, error)
 	// Authenticated reports whether requests carry a token. When false the UI
 	// warns about GitHub's 60 requests per hour limit.
 	Authenticated() bool
