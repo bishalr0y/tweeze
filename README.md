@@ -1,6 +1,11 @@
-# tweeze
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img alt="tweeze" src="assets/logo-light.svg" height="84">
+  </picture>
+</h1>
 
-Pull **parts** of GitHub repositories (a folder, a single file) onto disk, from the terminal.
+<p align="center">Pull <b>parts</b> of GitHub repositories (a folder, a single file) onto disk, from the terminal.</p>
 
 ![Browsing vercel/next.js in tweeze: jump to a folder, preview its README, pick three files, download them](demo/browse.gif)
 

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="tweeze">
+<title>tweeze</title>
+<defs>
+<linearGradient id="tw-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#89b4fa"/><stop offset="1" stop-color="#cba6f7"/></linearGradient>
+<linearGradient id="tw-steel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dfe3ff"/></linearGradient>
+</defs>
+<rect width="200" height="200" rx="46" fill="url(#tw-bg)"/>
+<g transform="translate(74 148) scale(.85)"><path d="M0,8 Q0,0 8,0 L22,0 L28,8 L52,8 Q60,8 60,16 L60,40 Q60,48 52,48 L8,48 Q0,48 0,40 Z" fill="#f9e2af"/><path d="M0,18 L60,18 L60,40 Q60,48 52,48 L8,48 Q0,48 0,40 Z" fill="#fab387"/></g>
+<path d="M94 38 C78 74 80 118 98 154" stroke="url(#tw-steel)" stroke-width="10" fill="none" stroke-linecap="round"/>
+<path d="M106 38 C122 74 120 118 102 154" stroke="url(#tw-steel)" stroke-width="10" fill="none" stroke-linecap="round"/>
+<rect x="86" y="22" width="28" height="26" rx="9" fill="#fff"/><rect x="92" y="30" width="16" height="3" rx="1.5" fill="#b4befe"/><rect x="92" y="37" width="16" height="3" rx="1.5" fill="#b4befe"/>
+</svg>
