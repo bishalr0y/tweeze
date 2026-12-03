@@ -62,7 +62,11 @@ optionally, keeps them in sync with upstream.`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			// Until the TUI exists, bare "tweeze" prints help.
+			// In a terminal, bare "tweeze" opens the repository prompt;
+			// otherwise (pipes, CI) it prints help.
+			if a.interactive() {
+				return interrupted(a.runTUI(cmd.Context(), ""))
+			}
 			return cmd.Help()
 		},
 	}
@@ -75,7 +79,7 @@ optionally, keeps them in sync with upstream.`,
 	pf.BoolVar(&opts.NoColor, "no-color", false, "disable colored output and progress bars")
 	pf.IntVarP(&opts.Jobs, "jobs", "j", 8, "number of parallel downloads")
 
-	root.AddCommand(newVersionCmd(), newGetCmd(a), newAddCmd(a), newRemoveCmd(a), newStatusCmd(a), newDiffCmd(a), newUpdateCmd(a), newAuthCmd(a))
+	root.AddCommand(newVersionCmd(), newGetCmd(a), newAddCmd(a), newBrowseCmd(a), newRemoveCmd(a), newStatusCmd(a), newDiffCmd(a), newUpdateCmd(a), newAuthCmd(a))
 	return root
 }
 

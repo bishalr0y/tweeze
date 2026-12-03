@@ -13,6 +13,7 @@ import (
 
 	"github.com/bishalr0y/tweeze/internal/github"
 	"github.com/bishalr0y/tweeze/internal/github/githubtest"
+	"github.com/bishalr0y/tweeze/internal/tui"
 )
 
 // harness runs the CLI against the fake GitHub with a controllable environment.
@@ -24,6 +25,10 @@ type harness struct {
 	env    map[string]string
 	repo   *githubtest.Repo
 	cwd    string // what the CLI sees as the working directory
+
+	interactive bool          // stdin and stdout are terminals
+	tuiRuns     []tui.Options // every call of RunTUI
+	tuiErr      error         // what RunTUI returns
 }
 
 func newHarness(t *testing.T) *harness {
@@ -65,7 +70,12 @@ func (h *harness) runCtx(ctx context.Context, args ...string) (string, string, i
 	getenv := func(k string) string { return h.env[k] }
 	env := Env{
 		Out: &out, Err: &errOut,
-		Getwd:  func() (string, error) { return h.cwd, nil },
+		Getwd:       func() (string, error) { return h.cwd, nil },
+		Interactive: func() bool { return h.interactive },
+		RunTUI: func(_ context.Context, o tui.Options) error {
+			h.tuiRuns = append(h.tuiRuns, o)
+			return h.tuiErr
+		},
 		Getenv: getenv,
 		IsTerminal: func(w io.Writer) bool {
 			return (h.tty && w == io.Writer(&errOut)) || (h.ttyOut && w == io.Writer(&out))

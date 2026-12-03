@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/bishalr0y/tweeze/internal/humanize"
 )
 
 func TestVersion(t *testing.T) {
@@ -76,8 +78,8 @@ func TestDefaultEnvAndRealTerminalDetection(t *testing.T) {
 
 func TestFormatHelpers(t *testing.T) {
 	for n, want := range map[int64]string{0: "0 B", 600: "600 B", 1024: "1 KB", 1536: "1.5 KB", 182 * 1024: "182 KB", 1024 * 1024: "1 MB", 1_300_000: "1.2 MB", 5 << 30: "5 GB"} {
-		if got := humanSize(n); got != want {
-			t.Errorf("humanSize(%d) = %q, want %q", n, got, want)
+		if got := humanize.Size(n); got != want {
+			t.Errorf("humanize.Size(%d) = %q, want %q", n, got, want)
 		}
 	}
 	if plural(1, "file") != "1 file" || plural(0, "file") != "0 files" || plural(14, "file") != "14 files" {
