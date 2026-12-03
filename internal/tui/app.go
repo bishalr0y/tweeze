@@ -25,10 +25,13 @@ type Options struct {
 	Initial string
 	// Color enables colors. Off for --no-color and NO_COLOR.
 	Color bool
+	// Context bounds every request the UI makes. Defaults to Background.
+	Context context.Context
 }
 
 // Run starts the UI and blocks until the user quits. ctx cancels it.
 func Run(ctx context.Context, opts Options) error {
+	opts.Context = ctx
 	popts := []tea.ProgramOption{tea.WithContext(ctx)}
 	if !opts.Color {
 		popts = append(popts, tea.WithColorProfile(colorprofile.Ascii))
@@ -79,6 +82,7 @@ type Model struct {
 	loading loadingModel
 	browser browserModel
 
+	ctx    context.Context
 	loadID int
 	cancel context.CancelFunc
 }
@@ -90,12 +94,17 @@ func New(opts Options) *Model {
 	if recent == nil {
 		recent = &memoryRecent{}
 	}
+	ctx := opts.Context
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	h := help.New()
 	h.ShowAll = true
 	if !opts.Color {
 		h.Styles = help.Styles{}
 	}
 	return &Model{
+		ctx:    ctx,
 		opts:   opts,
 		theme:  theme,
 		recent: recent,
@@ -122,7 +131,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width, m.height = msg.Width, msg.Height
 		m.prompt.setSize(m.width)
 		m.help.SetWidth(m.width)
-		m.browser.setSize(m.bodyHeight())
+		m.browser.setSize(m.width, m.browserHeight())
 		return m, nil
 
 	case tea.KeyPressMsg:
@@ -184,6 +193,9 @@ func (m *Model) handleGlobalKey(k tea.KeyPressMsg) (tea.Cmd, bool) {
 			return tea.Quit, true
 		}
 	case screenBrowser:
+		if m.browser.filtering {
+			return nil, false // esc clears the filter and q is text
+		}
 		switch k.String() {
 		case "esc":
 			m.screen = screenPrompt
@@ -216,7 +228,7 @@ func (m *Model) open(raw string) tea.Cmd {
 		return m.prompt.focus()
 	}
 	m.stopLoading()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(m.ctx)
 	m.cancel = cancel
 	m.loadID++
 	m.prompt.setInput(raw)
@@ -270,7 +282,7 @@ func (m *Model) onLoaded(msg loadedMsg) (tea.Model, tea.Cmd) {
 		m.prompt.setError(msg.err.Error())
 		return m, m.prompt.focus()
 	}
-	m.browser = newBrowser(m.theme, msg.res, msg.tree, msg.dir, m.bodyHeight())
+	m.browser = newBrowser(m.theme, m.ctx, msg.res, msg.tree, msg.dir, m.width, m.browserHeight())
 	m.screen = screenBrowser
 	repo := msg.res.Owner + "/" + msg.res.Repo
 	recent := m.recent
@@ -280,13 +292,33 @@ func (m *Model) onLoaded(msg loadedMsg) (tea.Model, tea.Cmd) {
 	}
 }
 
-// bodyHeight is the room left for the active screen's content.
-func (m *Model) bodyHeight() int {
-	h := m.height - 3 // footer + padding
-	if m.banner {
-		h -= 2
+// browserHeight is the height of the browser frame: the whole window, less the
+// banner. The frame carries its own status and key hints.
+func (m *Model) browserHeight() int {
+	h := m.height
+	if m.bannerVisible() {
+		h -= 3
 	}
-	return max(h, 5)
+	return max(h, 1)
+}
+
+// bannerVisible reports whether the unauthenticated warning is drawn. On the
+// browser screen a very short window gives its rows to the browser instead.
+func (m *Model) bannerVisible() bool {
+	if !m.banner {
+		return false
+	}
+	return m.screen != screenBrowser || m.height >= minFrameH+3
+}
+
+// SelectedPaths returns what is selected in the browser, as repository paths
+// for the download screen: a folder when all of it is selected, otherwise its
+// selected files. Empty outside the browser.
+func (m *Model) SelectedPaths() []string {
+	if m.screen != screenBrowser {
+		return nil
+	}
+	return m.browser.selectedPaths()
 }
 
 func (m *Model) currentKeys() help.KeyMap {
@@ -302,25 +334,34 @@ func (m *Model) currentKeys() help.KeyMap {
 // View renders the active screen with the banner on top and key hints below.
 func (m *Model) View() tea.View {
 	var parts []string
-	if m.banner {
+	if m.bannerVisible() {
 		parts = append(parts, m.theme.Banner.Render(
 			"⚠ Not signed in: GitHub allows only 60 requests/hour and hides private repositories.\n"+
 				"  Run `gh auth login` or set GITHUB_TOKEN."))
 	}
+	sep := "\n\n"
 	switch m.screen {
 	case screenLoading:
 		parts = append(parts, m.loading.view())
 	case screenBrowser:
-		parts = append(parts, m.browser.view())
+		// The browser draws its own status and key hints; the help overlay
+		// replaces its frame rather than growing the screen.
+		if m.showHelp {
+			parts = append(parts, helpBox(m.theme, "Keys", m.help.View(m.currentKeys()), m.width, m.browserHeight()))
+		} else {
+			parts = append(parts, m.browser.view())
+		}
 	default:
 		parts = append(parts, m.prompt.view())
 	}
-	if m.showHelp {
-		parts = append(parts, m.theme.Title.Render("Keys")+"\n"+m.help.View(m.currentKeys()))
-	} else {
-		parts = append(parts, m.theme.Subtle.Render(m.shortHelp()))
+	if m.screen != screenBrowser {
+		if m.showHelp {
+			parts = append(parts, m.theme.Title.Render("Keys")+"\n"+m.help.View(m.currentKeys()))
+		} else {
+			parts = append(parts, m.theme.Subtle.Render(m.shortHelp()))
+		}
 	}
-	v := tea.NewView(strings.Join(parts, "\n\n"))
+	v := tea.NewView(strings.Join(parts, sep))
 	v.AltScreen = true
 	v.WindowTitle = "tweeze"
 	return v

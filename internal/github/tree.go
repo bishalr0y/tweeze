@@ -171,6 +171,18 @@ func (t *Tree) ensureLoaded(ctx context.Context, dir string) error {
 	return t.loadDir(ctx, dir, e.SHA)
 }
 
+// Loaded reports whether the children of dir ("" is the root) are already
+// known, so Children(dir) answers from memory without a request. It is always
+// true for a complete (non-Lazy) tree; for a Lazy one it is true for the
+// directories that were opened or walked.
+func (t *Tree) Loaded(dir string) bool {
+	dir = cleanPath(dir)
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	_, ok := t.children[dir]
+	return ok
+}
+
 // Lookup returns the entry at p ("" is the root directory). It returns an
 // error matching ErrNotFound if p does not exist.
 func (t *Tree) Lookup(ctx context.Context, p string) (Entry, error) {

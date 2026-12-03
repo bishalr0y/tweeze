@@ -13,8 +13,18 @@ var (
 	keyCancel = key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "cancel"))
 	keyOpen   = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "open"))
 	keyRecent = key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑/↓", "recent repos"))
-	keyMove   = key.NewBinding(key.WithKeys("up", "down", "j", "k"), key.WithHelp("↑/↓", "move"))
-	keyPage   = key.NewBinding(key.WithKeys("pgup", "pgdown"), key.WithHelp("pgup/pgdn", "page"))
+
+	// Browser.
+	keyMove    = key.NewBinding(key.WithKeys("up", "down", "j", "k"), key.WithHelp("↑/↓ j/k", "move"))
+	keyPage    = key.NewBinding(key.WithKeys("pgup", "pgdown"), key.WithHelp("pgup/pgdn", "page"))
+	keyEnds    = key.NewBinding(key.WithKeys("home", "end", "g", "G"), key.WithHelp("g/G", "first / last"))
+	keySelect  = key.NewBinding(key.WithKeys("space"), key.WithHelp("space", "select"))
+	keyEnter   = key.NewBinding(key.WithKeys("enter", "right", "l"), key.WithHelp("enter", "open folder"))
+	keyUpDir   = key.NewBinding(key.WithKeys("backspace", "left", "h"), key.WithHelp("backspace", "up"))
+	keyFilter  = key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "filter the whole repo"))
+	keyJump    = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "jump to item"))
+	keyClear   = key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "clear filter"))
+	keyFilMove = key.NewBinding(key.WithKeys("up", "down", "ctrl+n", "ctrl+p"), key.WithHelp("↑/↓", "move"))
 )
 
 // screenKeys is a help.KeyMap built from a screen's bindings.

@@ -60,7 +60,7 @@ func TestProgramFlowEndToEnd(t *testing.T) {
 	scr.forget()
 	tm.Type("o/r")
 	tm.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
-	scr.waitFor("o/r @ main")
+	scr.waitFor("⎇ main")
 	scr.waitFor("README.md")
 
 	tm.Send(tea.KeyPressMsg{Code: 'q', Text: "q"})
@@ -100,6 +100,32 @@ func TestProgramBrowseModeAndRecentRepos(t *testing.T) {
 	if got := strings.Join(store.List(), ","); got != "o/r" {
 		t.Errorf("recent = %q", got)
 	}
+	tm.Send(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
+	tm.WaitFinished(t, teatest.WithFinalTimeout(5*time.Second))
+}
+
+func TestProgramSelectionAndFilterEndToEnd(t *testing.T) {
+	srv := mockupRepo(t)
+	opts := Options{Backend: srv.Client("tok"), Initial: "vercel/next.js/examples/with-tailwindcss"}
+	tm := teatest.NewTestModel(t, New(opts), teatest.WithInitialTermSize(100, 30))
+	t.Cleanup(func() { _ = tm.Quit() })
+
+	scr := newTermView(t, tm)
+	scr.waitFor("tailwind.config.ts")
+	scr.waitFor("nothing selected")
+
+	// Select the public/ folder (2 files) with the keyboard: down, space.
+	tm.Send(tea.KeyPressMsg{Code: tea.KeyDown})
+	tm.Send(tea.KeyPressMsg{Code: tea.KeySpace, Text: " "})
+	scr.waitFor("2 selected")
+
+	// Filter, pick the first result, jump to it.
+	tm.Send(tea.KeyPressMsg{Code: '/', Text: "/"})
+	tm.Type("favicon")
+	scr.waitFor("1 match")
+	tm.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
+	scr.waitFor("favicon.ico")
+
 	tm.Send(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
 	tm.WaitFinished(t, teatest.WithFinalTimeout(5*time.Second))
 }

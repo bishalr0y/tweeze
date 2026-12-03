@@ -15,6 +15,7 @@ type Theme struct {
 	Banner   lipgloss.Style // the unauthenticated warning
 	Selected lipgloss.Style // highlighted list row
 	Accent   lipgloss.Style // repo names, spinner
+	Plain    lipgloss.Style // ordinary text
 }
 
 // NewTheme returns the color theme, or the plain one when color is false.
@@ -27,6 +28,7 @@ func NewTheme(color bool) Theme {
 		t.Banner = lipgloss.NewStyle().Bold(true)
 		t.Selected = lipgloss.NewStyle().Bold(true)
 		t.Accent = lipgloss.NewStyle()
+		t.Plain = lipgloss.NewStyle()
 		return t
 	}
 	t.Title = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("99"))
@@ -35,5 +37,6 @@ func NewTheme(color bool) Theme {
 	t.Banner = lipgloss.NewStyle().Foreground(lipgloss.Color("214"))
 	t.Selected = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("212"))
 	t.Accent = lipgloss.NewStyle().Foreground(lipgloss.Color("86"))
+	t.Plain = lipgloss.NewStyle()
 	return t
 }
