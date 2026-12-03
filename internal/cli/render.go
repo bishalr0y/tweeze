@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/bishalr0y/tweeze/internal/fetch"
+	"github.com/bishalr0y/tweeze/internal/humanize"
 )
 
 // renderer turns engine events into output.
@@ -31,7 +32,7 @@ func headerLines(plan *fetch.Plan, dest string, p fetch.Planned) (string, string
 	if r.Path != "" {
 		l1 += "  " + r.Path
 	}
-	l2 := fmt.Sprintf("  %s, %s → %s", plural(p.Files, "file"), humanSize(p.Bytes), dest)
+	l2 := fmt.Sprintf("  %s, %s → %s", plural(p.Files, "file"), humanize.Size(p.Bytes), dest)
 	return l1, l2
 }
 
@@ -143,7 +144,7 @@ func (r *fancyRenderer) draw(force bool) {
 	frac = min(max(frac, 0), 1)
 	filled := int(frac * barWidth)
 	bar := green + strings.Repeat("█", filled) + reset + strings.Repeat("░", barWidth-filled)
-	_, _ = fmt.Fprintf(r.err, "%s  %s  %d/%d  %s", clearLine, bar, r.doneFiles, r.planned.Files, humanSize(bytes))
+	_, _ = fmt.Fprintf(r.err, "%s  %s  %d/%d  %s", clearLine, bar, r.doneFiles, r.planned.Files, humanize.Size(bytes))
 	r.drawn = true
 }
 
@@ -159,25 +160,6 @@ func plural(n int, word string) string {
 		return fmt.Sprintf("1 %s", word)
 	}
 	return fmt.Sprintf("%d %ss", n, word)
-}
-
-// humanSize formats a byte count as B, KB or MB (1024-based).
-func humanSize(n int64) string {
-	const unit = 1024
-	if n < unit {
-		return fmt.Sprintf("%d B", n)
-	}
-	div, exp := int64(unit), 0
-	for m := n / unit; m >= unit; m /= unit {
-		div *= unit
-		exp++
-	}
-	v := float64(n) / float64(div)
-	suffix := []string{"KB", "MB", "GB", "TB"}[exp]
-	if v >= 10 {
-		return fmt.Sprintf("%.0f %s", v, suffix)
-	}
-	return strings.TrimSuffix(fmt.Sprintf("%.1f", v), ".0") + " " + suffix
 }
 
 func formatDuration(d time.Duration) string {

@@ -1,0 +1,333 @@
+package tui
+
+import (
+	"context"
+	"errors"
+	"path"
+	"strings"
+
+	"charm.land/bubbles/v2/help"
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/colorprofile"
+
+	"github.com/bishalr0y/tweeze/internal/github"
+	"github.com/bishalr0y/tweeze/internal/source"
+)
+
+// Options configures the UI.
+type Options struct {
+	// Backend supplies GitHub data (required).
+	Backend Backend
+	// Recent remembers opened repositories. Nil keeps them in memory only.
+	Recent RecentStore
+	// Initial, if not empty, is opened immediately (any <source> form). With
+	// it empty the repo prompt is shown.
+	Initial string
+	// Color enables colors. Off for --no-color and NO_COLOR.
+	Color bool
+}
+
+// Run starts the UI and blocks until the user quits. ctx cancels it.
+func Run(ctx context.Context, opts Options) error {
+	popts := []tea.ProgramOption{tea.WithContext(ctx)}
+	if !opts.Color {
+		popts = append(popts, tea.WithColorProfile(colorprofile.Ascii))
+	}
+	_, err := tea.NewProgram(New(opts), popts...).Run()
+	if errors.Is(err, context.Canceled) || errors.Is(err, tea.ErrProgramKilled) {
+		return nil
+	}
+	return err
+}
+
+type screen int
+
+const (
+	screenPrompt screen = iota
+	screenLoading
+	screenBrowser
+)
+
+// loadedMsg is the result of resolving a source and fetching its tree.
+type loadedMsg struct {
+	id   int
+	res  github.Resolved
+	tree *github.Tree
+	dir  string // the directory the browser opens in
+	err  error
+}
+
+// recentSavedMsg is sent after a repository was recorded and carries the
+// updated list. Recording errors are ignored: remembering repositories is a
+// convenience.
+type recentSavedMsg struct{ list []string }
+
+// Model is the root model: it owns the screens and routes messages to the
+// active one. Every network call runs as a tea.Cmd.
+type Model struct {
+	opts   Options
+	theme  Theme
+	recent RecentStore
+
+	width, height int
+	screen        screen
+	help          help.Model
+	showHelp      bool
+	banner        bool
+
+	prompt  promptModel
+	loading loadingModel
+	browser browserModel
+
+	loadID int
+	cancel context.CancelFunc
+}
+
+// New returns the root model.
+func New(opts Options) *Model {
+	theme := NewTheme(opts.Color)
+	recent := opts.Recent
+	if recent == nil {
+		recent = &memoryRecent{}
+	}
+	h := help.New()
+	h.ShowAll = true
+	if !opts.Color {
+		h.Styles = help.Styles{}
+	}
+	return &Model{
+		opts:   opts,
+		theme:  theme,
+		recent: recent,
+		width:  80, height: 24,
+		help:   h,
+		banner: opts.Backend != nil && !opts.Backend.Authenticated(),
+		prompt: newPrompt(theme, recent.List()),
+	}
+}
+
+// Init focuses the prompt and, if an initial source was given, starts loading it.
+func (m *Model) Init() tea.Cmd {
+	cmds := []tea.Cmd{m.prompt.focus()}
+	if m.opts.Initial != "" {
+		cmds = append(cmds, m.open(m.opts.Initial))
+	}
+	return tea.Batch(cmds...)
+}
+
+// Update routes messages.
+func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.width, m.height = msg.Width, msg.Height
+		m.prompt.setSize(m.width)
+		m.help.SetWidth(m.width)
+		m.browser.setSize(m.bodyHeight())
+		return m, nil
+
+	case tea.KeyPressMsg:
+		if cmd, handled := m.handleGlobalKey(msg); handled {
+			return m, cmd
+		}
+
+	case loadedMsg:
+		return m.onLoaded(msg)
+
+	case recentSavedMsg:
+		m.prompt.setRecent(msg.list)
+		return m, nil
+	}
+
+	var cmd tea.Cmd
+	switch m.screen {
+	case screenPrompt:
+		var submitted string
+		m.prompt, cmd, submitted = m.prompt.update(msg)
+		if submitted != "" {
+			return m, tea.Batch(cmd, m.open(submitted))
+		}
+	case screenLoading:
+		m.loading, cmd = m.loading.update(msg)
+	case screenBrowser:
+		m.browser, cmd = m.browser.update(msg)
+	}
+	return m, cmd
+}
+
+// handleGlobalKey handles keys that work on every screen. It reports whether
+// the key was consumed.
+func (m *Model) handleGlobalKey(k tea.KeyPressMsg) (tea.Cmd, bool) {
+	switch k.String() {
+	case "ctrl+c":
+		m.stopLoading()
+		return tea.Quit, true
+	case "?":
+		m.showHelp = !m.showHelp
+		return nil, true
+	}
+	if m.showHelp {
+		// The overlay is modal: esc closes it and nothing else gets through.
+		if k.String() == "esc" {
+			m.showHelp = false
+		}
+		return nil, true
+	}
+	switch m.screen {
+	case screenLoading:
+		switch k.String() {
+		case "esc":
+			m.stopLoading()
+			m.screen = screenPrompt
+			return m.prompt.focus(), true
+		case "q":
+			m.stopLoading()
+			return tea.Quit, true
+		}
+	case screenBrowser:
+		switch k.String() {
+		case "esc":
+			m.screen = screenPrompt
+			return m.prompt.focus(), true
+		case "q":
+			return tea.Quit, true
+		}
+	case screenPrompt:
+		if k.String() == "esc" {
+			return tea.Quit, true
+		}
+	}
+	return nil, false
+}
+
+func (m *Model) stopLoading() {
+	if m.cancel != nil {
+		m.cancel()
+		m.cancel = nil
+	}
+}
+
+// open parses a source and starts loading it, or shows why it can't.
+func (m *Model) open(raw string) tea.Cmd {
+	src, err := source.Parse(raw)
+	if err != nil {
+		m.screen = screenPrompt
+		m.prompt.setInput(raw)
+		m.prompt.setError(strings.TrimPrefix(err.Error(), "invalid source "))
+		return m.prompt.focus()
+	}
+	m.stopLoading()
+	ctx, cancel := context.WithCancel(context.Background())
+	m.cancel = cancel
+	m.loadID++
+	m.prompt.setInput(raw)
+	m.loading = newLoading(m.theme, raw)
+	m.screen = screenLoading
+	return tea.Batch(m.loading.spinner.Tick, loadCmd(ctx, m.opts.Backend, src, m.loadID))
+}
+
+// loadCmd resolves src, fetches its tree and preloads the directory to open.
+func loadCmd(ctx context.Context, b Backend, src source.Source, id int) tea.Cmd {
+	return func() tea.Msg {
+		res, err := b.Resolve(ctx, src)
+		if err != nil {
+			return loadedMsg{id: id, err: err}
+		}
+		tree, err := b.Tree(ctx, res.Owner, res.Repo, res.Commit)
+		if err != nil {
+			return loadedMsg{id: id, err: err}
+		}
+		// A path opens the browser at that directory; a file opens its parent.
+		dir := res.Path
+		if dir != "" {
+			e, err := tree.Lookup(ctx, dir)
+			if err != nil {
+				return loadedMsg{id: id, err: err}
+			}
+			if !e.IsDir() {
+				dir = path.Dir(dir)
+				if dir == "." {
+					dir = ""
+				}
+			}
+		}
+		if _, err := tree.Children(ctx, dir); err != nil {
+			return loadedMsg{id: id, err: err}
+		}
+		return loadedMsg{id: id, res: res, tree: tree, dir: dir}
+	}
+}
+
+func (m *Model) onLoaded(msg loadedMsg) (tea.Model, tea.Cmd) {
+	if msg.id != m.loadID || m.screen != screenLoading {
+		return m, nil // cancelled or superseded
+	}
+	m.stopLoading()
+	if msg.err != nil {
+		if errors.Is(msg.err, context.Canceled) {
+			return m, nil
+		}
+		m.screen = screenPrompt
+		m.prompt.setError(msg.err.Error())
+		return m, m.prompt.focus()
+	}
+	m.browser = newBrowser(m.theme, msg.res, msg.tree, msg.dir, m.bodyHeight())
+	m.screen = screenBrowser
+	repo := msg.res.Owner + "/" + msg.res.Repo
+	recent := m.recent
+	return m, func() tea.Msg {
+		_ = recent.Add(repo)
+		return recentSavedMsg{list: recent.List()}
+	}
+}
+
+// bodyHeight is the room left for the active screen's content.
+func (m *Model) bodyHeight() int {
+	h := m.height - 3 // footer + padding
+	if m.banner {
+		h -= 2
+	}
+	return max(h, 5)
+}
+
+func (m *Model) currentKeys() help.KeyMap {
+	switch m.screen {
+	case screenLoading:
+		return m.loading.keys()
+	case screenBrowser:
+		return m.browser.keys()
+	}
+	return m.prompt.keys()
+}
+
+// View renders the active screen with the banner on top and key hints below.
+func (m *Model) View() tea.View {
+	var parts []string
+	if m.banner {
+		parts = append(parts, m.theme.Banner.Render(
+			"⚠ Not signed in: GitHub allows only 60 requests/hour and hides private repositories.\n"+
+				"  Run `gh auth login` or set GITHUB_TOKEN."))
+	}
+	switch m.screen {
+	case screenLoading:
+		parts = append(parts, m.loading.view())
+	case screenBrowser:
+		parts = append(parts, m.browser.view())
+	default:
+		parts = append(parts, m.prompt.view())
+	}
+	if m.showHelp {
+		parts = append(parts, m.theme.Title.Render("Keys")+"\n"+m.help.View(m.currentKeys()))
+	} else {
+		parts = append(parts, m.theme.Subtle.Render(m.shortHelp()))
+	}
+	v := tea.NewView(strings.Join(parts, "\n\n"))
+	v.AltScreen = true
+	v.WindowTitle = "tweeze"
+	return v
+}
+
+func (m *Model) shortHelp() string {
+	h := m.help
+	h.ShowAll = false
+	return h.View(m.currentKeys())
+}

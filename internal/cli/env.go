@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"io"
 	"os"
 	"sync"
@@ -8,6 +9,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/bishalr0y/tweeze/internal/github"
+	"github.com/bishalr0y/tweeze/internal/tui"
 )
 
 // ClientConfig is what commands ask the Env for when they need a GitHub client.
@@ -27,6 +29,11 @@ type Env struct {
 	IsTerminal   func(io.Writer) bool
 	ResolveToken func(flag string) (string, github.TokenSource)
 	NewClient    func(ClientConfig) *github.Client
+	// Interactive reports whether stdin and stdout are both terminals, i.e.
+	// whether the TUI can run.
+	Interactive func() bool
+	// RunTUI runs the terminal UI until the user quits.
+	RunTUI func(ctx context.Context, opts tui.Options) error
 }
 
 // DefaultEnv is the real environment. The GitHub URLs can be redirected with
@@ -39,6 +46,10 @@ func DefaultEnv(out, errOut io.Writer) Env {
 		Getenv:       os.Getenv,
 		IsTerminal:   isTerminal,
 		ResolveToken: github.ResolveToken,
+		Interactive: func() bool {
+			return term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd()))
+		},
+		RunTUI: tui.Run,
 		NewClient: func(cfg ClientConfig) *github.Client {
 			return github.New(github.Options{
 				BaseURL: os.Getenv("TWEEZE_API_URL"),
