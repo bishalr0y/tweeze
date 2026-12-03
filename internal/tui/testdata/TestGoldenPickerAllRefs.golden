@@ -20,5 +20,5 @@
 │         │ enter switch  esc cancel                                 │         │
 ├─────────╰──────────────────────────────────────────────────────────╯─────────┤
 │ nothing selected                                            / filter  ? help │
-│ space select  enter open  backspace up  / filter  b ref  tab preview         │
+│ space select  enter open  ← up  / filter  b ref  d download  tab preview     │
 ╰──────────────────────────────────────────────────────────────────────────────╯

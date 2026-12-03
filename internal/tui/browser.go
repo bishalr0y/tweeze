@@ -282,6 +282,8 @@ func (b browserModel) updateNormal(k tea.KeyPressMsg) (browserModel, tea.Cmd) {
 		b.startFilter()
 	case "b":
 		cmd = b.openPicker()
+	case "d":
+		cmd = func() tea.Msg { return startDownloadMsg{} }
 	}
 	b.clamp()
 	return b, cmd
@@ -588,7 +590,7 @@ func (b browserModel) keys() help.KeyMap {
 		}
 	}
 	return screenKeys{
-		short: []key.Binding{keyMove, keySelect, keyEnter, keyUpDir, keyFilter, keyRef, keyBack, keyHelp, keyQuitQ},
+		short: []key.Binding{keyMove, keySelect, keyEnter, keyUpDir, keyFilter, keyRef, keyDownload, keyBack, keyHelp, keyQuitQ},
 		extra: []key.Binding{keyPage, keyEnds, keyTab, keyScroll},
 	}
 }
@@ -721,7 +723,7 @@ func (b browserModel) hintLine() string {
 	case b.pv.focused:
 		return strings.Join([]string{hint("↑/↓", "scroll"), hint("ctrl+d/u", "half page"), hint("space", "select"), hint("tab/esc", "back to list")}, "  ")
 	}
-	return strings.Join([]string{hint("space", "select"), hint("enter", "open"), hint("backspace", "up"), hint("/", "filter"), hint("b", "ref"), hint("tab", "preview")}, "  ")
+	return strings.Join([]string{hint("space", "select"), hint("enter", "open"), hint("←", "up"), hint("/", "filter"), hint("b", "ref"), hint("d", "download"), hint("tab", "preview")}, "  ")
 }
 
 var glyphs = map[SelState]string{SelNone: " ", SelPartial: "◐", SelAll: "●"}
@@ -1010,4 +1012,16 @@ func short(sha string) string {
 		return sha[:7]
 	}
 	return sha
+}
+
+// downloadPaths is what d downloads: the selection, or else the item under the
+// cursor (not "..").
+func (b browserModel) downloadPaths() []string {
+	if paths := b.selectedPaths(); len(paths) > 0 {
+		return paths
+	}
+	if e, up, ok := b.current(); ok && !up {
+		return []string{e.Path}
+	}
+	return nil
 }
