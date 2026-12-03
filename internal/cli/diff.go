@@ -26,7 +26,8 @@ deletions. Binary files are reported as differing.
 Nothing is changed. Use "tweeze status" for a short summary first.`,
 		Example: `  tweeze diff
   tweeze diff templates/tailwind`,
-		Args: cobra.MaximumNArgs(1),
+		Args:              cobra.MaximumNArgs(1),
+		ValidArgsFunction: a.completeTrackedDests(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dest := ""
 			if len(args) == 1 {

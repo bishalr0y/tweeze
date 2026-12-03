@@ -28,7 +28,8 @@ be inside that directory. Adding a destination that is already tracked needs
 --force, which also overwrites its files.`,
 		Example: `  tweeze add vercel/next.js/examples/with-tailwindcss -o templates/tailwind
   tweeze add actions/starter-workflows/ci/go.yml -o .github/workflows/go.yml`,
-		Args: cobra.ExactArgs(1),
+		Args:              cobra.ExactArgs(1),
+		ValidArgsFunction: a.completeRecentRepos,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return interrupted(a.add(cmd.Context(), args[0], out, force))
 		},

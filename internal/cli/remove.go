@@ -27,7 +27,8 @@ Files you have edited are never deleted without --force. Use --keep-files to
 stop tracking but leave every file in place.`,
 		Example: `  tweeze remove templates/tailwind
   tweeze remove .github/workflows/go.yml --keep-files`,
-		Args: cobra.ExactArgs(1),
+		Args:              cobra.ExactArgs(1),
+		ValidArgsFunction: a.completeTrackedDests(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return a.remove(args[0], keepFiles, force)
 		},

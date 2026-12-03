@@ -24,7 +24,8 @@ Needs an interactive terminal. For scripts use "tweeze get".`,
 		Example: `  tweeze browse vercel/next.js
   tweeze browse vercel/next.js@canary
   tweeze browse https://github.com/vercel/next.js/tree/canary/examples`,
-		Args: cobra.ExactArgs(1),
+		Args:              cobra.ExactArgs(1),
+		ValidArgsFunction: a.completeRecentRepos,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !a.interactive() {
 				return errors.New("browse needs an interactive terminal; use \"tweeze get\" in scripts")
