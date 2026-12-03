@@ -39,7 +39,8 @@ This is a one-off download. To keep a download up to date later, use "tweeze add
 		Example: `  tweeze get vercel/next.js/examples/with-tailwindcss
   tweeze get owner/repo/path/to/file.txt -o ./local.txt
   tweeze get https://github.com/owner/repo/tree/main/docs -o docs --force`,
-		Args: cobra.ExactArgs(1),
+		Args:              cobra.ExactArgs(1),
+		ValidArgsFunction: a.completeRecentRepos,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return interrupted(a.get(cmd.Context(), args[0], out, force))
 		},

@@ -36,7 +36,8 @@ The exit code is 1 if a conflict was skipped or something failed.`,
 		Example: `  tweeze update
   tweeze update templates/tailwind
   tweeze update --force`,
-		Args: cobra.ArbitraryArgs,
+		Args:              cobra.ArbitraryArgs,
+		ValidArgsFunction: a.completeTrackedDests(0),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return interrupted(a.update(cmd.Context(), args, force))
 		},

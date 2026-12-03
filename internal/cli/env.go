@@ -34,6 +34,9 @@ type Env struct {
 	Interactive func() bool
 	// RunTUI runs the terminal UI until the user quits.
 	RunTUI func(ctx context.Context, opts tui.Options) error
+	// RecentRepos lists the repositories opened recently in the TUI, for
+	// shell completion. Nil means none.
+	RecentRepos func() []string
 }
 
 // DefaultEnv is the real environment. The GitHub URLs can be redirected with
@@ -50,6 +53,13 @@ func DefaultEnv(out, errOut io.Writer) Env {
 			return term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd()))
 		},
 		RunTUI: tui.Run,
+		RecentRepos: func() []string {
+			p, err := tui.DefaultRecentPath()
+			if err != nil {
+				return nil
+			}
+			return tui.NewRecentFile(p).List()
+		},
 		NewClient: func(cfg ClientConfig) *github.Client {
 			return github.New(github.Options{
 				BaseURL: os.Getenv("TWEEZE_API_URL"),

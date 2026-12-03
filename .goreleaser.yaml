@@ -3,6 +3,9 @@ version: 2
 before:
   hooks:
     - go mod tidy
+    # Shell completions and man pages are generated from the command tree and
+    # never committed (see .gitignore).
+    - go run ./internal/tools/gendocs completions manpages
 
 builds:
   - id: tweeze
@@ -27,6 +30,8 @@ archives:
     files:
       - LICENSE
       - README.md
+      - completions/*
+      - manpages/*
 
 checksum:
   name_template: checksums.txt
@@ -44,5 +49,11 @@ brews:
       name: homebrew-bishalr0y
       token: "{{ .Env.GITHUB_TOKEN }}"
     directory: Formula
+    install: |
+      bin.install "tweeze"
+      bash_completion.install "completions/tweeze.bash" => "tweeze"
+      zsh_completion.install "completions/_tweeze"
+      fish_completion.install "completions/tweeze.fish"
+      man1.install Dir["manpages/*.1"]
     test: |
       system "#{bin}/tweeze", "version"

@@ -29,6 +29,7 @@ type harness struct {
 	interactive bool          // stdin and stdout are terminals
 	tuiRuns     []tui.Options // every call of RunTUI
 	tuiErr      error         // what RunTUI returns
+	recent      []string      // the recently opened repositories
 }
 
 func newHarness(t *testing.T) *harness {
@@ -76,7 +77,8 @@ func (h *harness) runCtx(ctx context.Context, args ...string) (string, string, i
 			h.tuiRuns = append(h.tuiRuns, o)
 			return h.tuiErr
 		},
-		Getenv: getenv,
+		Getenv:      getenv,
+		RecentRepos: func() []string { return h.recent },
 		IsTerminal: func(w io.Writer) bool {
 			return (h.tty && w == io.Writer(&errOut)) || (h.ttyOut && w == io.Writer(&out))
 		},
