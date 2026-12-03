@@ -1,0 +1,24 @@
+╭─ vercel/next.js ──────────────────────────────────────── ⎇ canary (25c8509) ─╮
+│ / examples / with-tailwindcss                                                │
+├──────────────────────────────────────────┬───────────────────────────────────┤
+│     ..                                   │ README.md                         │
+│     app/                         2 files │ file · 2 KB                       │
+│   ● public/                      2 files │ ● selected                        │
+│ ▸ ● README.md                       2 KB │                                   │
+│     package.json                   600 B │                                   │
+│     tailwind.config.ts             400 B │                                   │
+│     tsconfig.json                  600 B │                                   │
+│                                          │                                   │
+│                                          │                                   │
+│                                          │                                   │
+│                                          │                                   │
+│                                          │                                   │
+│                                          │                                   │
+│                                          │                                   │
+│                                          │                                   │
+│                                          │                                   │
+│                                          │                                   │
+├──────────────────────────────────────────┴───────────────────────────────────┤
+│ 3 selected · 18 KB                                          / filter  ? help │
+│ space select  enter open  backspace up  / filter                             │
+╰──────────────────────────────────────────────────────────────────────────────╯

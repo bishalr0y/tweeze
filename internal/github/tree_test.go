@@ -371,3 +371,49 @@ func TestTreeAgainstLargeRepoIsOneRequest(t *testing.T) {
 		t.Errorf("tree requests = %d, want 1", n)
 	}
 }
+
+func TestTreeLoaded(t *testing.T) {
+	t.Run("a complete tree knows every directory", func(t *testing.T) {
+		srv := githubtest.New(t)
+		c1 := srv.AddRepo("o", "r").Commit("main", map[string]string{"a/b/c": "1", "d/e": "2", "empty-parent/x": "3"})
+		tree, err := srv.Client("").Tree(ctx, "o", "r", c1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range []string{"", "a", "a/b", "d", "empty-parent", "/a/", "a/b/"} {
+			if !tree.Loaded(d) {
+				t.Errorf("Loaded(%q) = false", d)
+			}
+		}
+		if tree.Loaded("nope") || tree.Loaded("a/b/c") {
+			t.Error("unknown paths and files are not loaded directories")
+		}
+	})
+	t.Run("a lazy tree knows only the directories it opened", func(t *testing.T) {
+		srv, c1 := bigRepo(t)
+		tree, err := srv.Client("").Tree(ctx, "o", "r", c1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !tree.Loaded("") || tree.Loaded("a") || tree.Loaded("c") {
+			t.Errorf("after open: root %v, a %v, c %v", tree.Loaded(""), tree.Loaded("a"), tree.Loaded("c"))
+		}
+		before := srv.Count("api", "/git/trees/")
+		if _, err := tree.Children(ctx, "a"); err != nil {
+			t.Fatal(err)
+		}
+		if !tree.Loaded("a") || tree.Loaded("a/b") || tree.Loaded("c") {
+			t.Errorf("after opening a: a %v, a/b %v, c %v", tree.Loaded("a"), tree.Loaded("a/b"), tree.Loaded("c"))
+		}
+		if srv.Count("api", "/git/trees/")-before != 1 {
+			t.Error("opening a directory costs one request")
+		}
+		// Asking whether something is loaded never makes a request.
+		before = srv.Count("api", "/git/trees/")
+		_ = tree.Loaded("a/b")
+		_ = tree.Loaded("c")
+		if srv.Count("api", "/git/trees/") != before {
+			t.Error("Loaded must not make requests")
+		}
+	})
+}

@@ -26,7 +26,7 @@ func TestPromptSubmitShowsSpinnerThenTheTree(t *testing.T) {
 	d.lacks("Open a repository")
 	d.run(cmd)
 
-	d.contains("o/r @ main", "src/", "docs/", "README.md", "go.mod", "4 entries")
+	d.contains("⎇ main", "src/", "docs/", "README.md", "go.mod")
 	head := f.repo.Head("main")
 	d.contains("(" + head[:7] + ")")
 	// Directories first, then files.
@@ -45,7 +45,7 @@ func TestAnySourceFormIsAccepted(t *testing.T) {
 		d := newDriver(t, f.opts("tok"))
 		d.typeText(in)
 		d.key("enter")
-		d.contains("o/r @")
+		d.contains("⎇ ")
 		d.lacks("Loading")
 	}
 }
@@ -125,7 +125,7 @@ func TestErrorsAreShownInlineOnThePromptAndKeepTheInput(t *testing.T) {
 		d.send(keyMsg("ctrl+u")) // clear the line
 		d.typeText("o/r")
 		d.key("enter")
-		d.contains("o/r @ main")
+		d.contains("⎇ main")
 	})
 }
 
@@ -160,7 +160,7 @@ func TestRecentReposAreListedAndSelectable(t *testing.T) {
 	d.key("down")
 	d.key("down")
 	d.key("enter")
-	d.contains("o/second @ main", "x.txt")
+	d.contains("o/second", "⎇ main", "x.txt")
 }
 
 func TestTypingOverridesARecentSelection(t *testing.T) {
@@ -175,7 +175,7 @@ func TestTypingOverridesARecentSelection(t *testing.T) {
 	d.typeText("o/r") // typing returns control to the input
 	d.lacks("▸")
 	d.key("enter")
-	d.contains("o/r @ main")
+	d.contains("⎇ main")
 }
 
 func TestOpenedReposAreRecorded(t *testing.T) {
@@ -187,7 +187,7 @@ func TestOpenedReposAreRecorded(t *testing.T) {
 	d := newDriver(t, opts)
 	d.typeText("https://github.com/o/r/tree/main/src")
 	d.key("enter")
-	d.contains("o/r @ main")
+	d.contains("⎇ main")
 	if got := strings.Join(store.List(), ","); got != "o/r" {
 		t.Errorf("recent = %s (the repo is recorded as owner/repo, not the URL)", got)
 	}
@@ -222,7 +222,7 @@ func TestBrowseModeOpensTheInitialSourceImmediately(t *testing.T) {
 	}
 	d := &driver{t: t, m: m}
 	d.run(cmd)
-	d.contains("o/r @ main", "README.md")
+	d.contains("⎇ main", "README.md")
 }
 
 func TestInitialPathOpensAtThatDirectory(t *testing.T) {
@@ -232,7 +232,7 @@ func TestInitialPathOpensAtThatDirectory(t *testing.T) {
 		"o/r/src/util":                         "/ src / util",
 		"https://github.com/o/r/tree/main/src": "/ src",
 		"o/r/src/main.go":                      "/ src", // a file opens its folder
-		"o/r/README.md":                        "/\n",   // a root file opens the root
+		"o/r/README.md":                        "/",     // a root file opens the root
 	} {
 		opts := f.opts("tok")
 		opts.Initial = in
@@ -295,7 +295,7 @@ func TestEscapeCancelsALoadAndIgnoresItsLateResult(t *testing.T) {
 	// A result that arrives anyway is ignored.
 	d.send(loadedMsg{id: id, res: github.Resolved{Owner: "o", Repo: "r", Ref: "main"}, tree: nil})
 	d.contains("Open a repository")
-	d.lacks("o/r @ main")
+	d.lacks("⎇ main")
 	// And so is a cancellation error.
 	d.send(loadedMsg{id: id, err: context.Canceled})
 	d.lacks("✗")
@@ -327,7 +327,7 @@ func TestUpdateNeverWaitsForTheNetwork(t *testing.T) {
 	}
 	d.contains("Loading")
 	d.run(cmd)
-	d.contains("o/r @ main")
+	d.contains("⎇ main")
 }
 
 func TestOnlyOneLoadCountsWhenTheUserOpensAnother(t *testing.T) {
@@ -340,10 +340,10 @@ func TestOnlyOneLoadCountsWhenTheUserOpensAnother(t *testing.T) {
 	// Without waiting, a second open supersedes the first.
 	second := d.m.open("o/other")
 	d.run(second)
-	d.contains("o/other @ main", "other.txt")
+	d.contains("o/other", "⎇ main", "other.txt")
 	// The first result arrives late and must not replace the screen.
 	_, _ = d.m.Update(first()) //nolint:errcheck
-	d.contains("o/other @ main")
+	d.contains("o/other", "⎇ main")
 	d.lacks("README.md")
 	_ = staleID
 }
@@ -442,5 +442,5 @@ func TestHelpOverlayIsModal(t *testing.T) {
 	d.contains("Keys", "move", "back", "page")
 	d.key("?")
 	d.key("j")
-	d.contains("o/r @ main")
+	d.contains("⎇ main")
 }

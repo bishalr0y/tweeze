@@ -1,0 +1,24 @@
+╭─ vercel/next.js ──────────────────────────────────────── ⎇ canary (25c8509) ─╮
+│ / examples / with-tailwindcss                                                │
+├──────────────────────────────────────────┬───────────────────────────────────┤
+│ / tail                                   │ app/                              │
+│   ◐ examples/with-tailwindcss/   8 files │ folder · 2 files · 1.6 KB         │
+│ ▸ ● …mples/with-tailwindcss/app/ 2 files │ in /examples/with-tailwindcss     │
+│     …ailwindcss/tailwind.config.ts 400 B │ ● selected                        │
+│     …es/with-tailwindcss/public/ 2 files │                                   │
+│     …les/with-tailwindcss/README.md 2 KB │                                   │
+│   ● …with-tailwindcss/app/page.tsx 900 B │                                   │
+│     …with-tailwindcss/package.json 600 B │                                   │
+│     …ith-tailwindcss/tsconfig.json 600 B │                                   │
+│   ● …th-tailwindcss/app/layout.tsx 700 B │                                   │
+│     …-tailwindcss/public/vercel.svg 1 KB │                                   │
+│     …ailwindcss/public/favicon.ico 15 KB │                                   │
+│                                          │                                   │
+│                                          │                                   │
+│                                          │                                   │
+│                                          │                                   │
+│                                          │                                   │
+├──────────────────────────────────────────┴───────────────────────────────────┤
+│ 11 matches · 2 selected · 1.6 KB                                   esc clear │
+│ ↑/↓ move  space select  enter jump  esc clear                                │
+╰──────────────────────────────────────────────────────────────────────────────╯

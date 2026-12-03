@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"fmt"
 	"regexp"
 	"strings"
 	"testing"
@@ -72,7 +73,7 @@ func (d *driver) run(cmd tea.Cmd) {
 		}
 	case tea.QuitMsg:
 		d.quit = true
-	case loadedMsg, recentSavedMsg:
+	case loadedMsg, recentSavedMsg, dirLoadedMsg:
 		d.send(msg)
 	}
 }
@@ -106,6 +107,20 @@ func keyMsg(name string) tea.KeyPressMsg {
 		return tea.KeyPressMsg{Code: tea.KeyPgUp}
 	case "backspace":
 		return tea.KeyPressMsg{Code: tea.KeyBackspace}
+	case "space":
+		return tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}
+	case "home":
+		return tea.KeyPressMsg{Code: tea.KeyHome}
+	case "end":
+		return tea.KeyPressMsg{Code: tea.KeyEnd}
+	case "left":
+		return tea.KeyPressMsg{Code: tea.KeyLeft}
+	case "right":
+		return tea.KeyPressMsg{Code: tea.KeyRight}
+	case "ctrl+n":
+		return tea.KeyPressMsg{Code: 'n', Mod: tea.ModCtrl}
+	case "ctrl+p":
+		return tea.KeyPressMsg{Code: 'p', Mod: tea.ModCtrl}
 	case "ctrl+u":
 		return tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl}
 	case "ctrl+c":
@@ -194,4 +209,17 @@ func fire(cmd tea.Cmd) {
 			}
 		}
 	}()
+}
+
+// bigRepo has n files named file01.txt, file02.txt, ... in the root of o/big.
+func bigRepo(t *testing.T, n int) *fakeEnv {
+	t.Helper()
+	srv := githubtest.New(t)
+	repo := srv.AddRepo("o", "big")
+	files := map[string]string{}
+	for i := 1; i <= n; i++ {
+		files[fmt.Sprintf("file%02d.txt", i)] = strings.Repeat("x", i)
+	}
+	repo.Commit("main", files)
+	return &fakeEnv{srv: srv, repo: repo}
 }
