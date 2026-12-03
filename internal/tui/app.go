@@ -171,6 +171,9 @@ func (m *Model) handleGlobalKey(k tea.KeyPressMsg) (tea.Cmd, bool) {
 		m.stopLoading()
 		return tea.Quit, true
 	case "?":
+		if m.screen == screenBrowser && m.browser.picker != nil {
+			return nil, false // text in the picker
+		}
 		m.showHelp = !m.showHelp
 		return nil, true
 	}
@@ -193,8 +196,8 @@ func (m *Model) handleGlobalKey(k tea.KeyPressMsg) (tea.Cmd, bool) {
 			return tea.Quit, true
 		}
 	case screenBrowser:
-		if m.browser.filtering {
-			return nil, false // esc clears the filter and q is text
+		if m.browser.filtering || m.browser.picker != nil {
+			return nil, false // esc clears the filter or closes the picker; q is text
 		}
 		if m.browser.pv.focused && k.String() == "esc" {
 			return nil, false // esc hands focus back from the preview

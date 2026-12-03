@@ -22,6 +22,7 @@ var (
 	keyEnter   = key.NewBinding(key.WithKeys("enter", "right", "l"), key.WithHelp("enter", "open folder"))
 	keyUpDir   = key.NewBinding(key.WithKeys("backspace", "left", "h"), key.WithHelp("backspace", "up"))
 	keyFilter  = key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "filter the whole repo"))
+	keyRef     = key.NewBinding(key.WithKeys("b"), key.WithHelp("b", "switch branch or tag"))
 	keyJump    = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "jump to item"))
 	keyClear   = key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "clear filter"))
 	keyScroll  = key.NewBinding(key.WithKeys("shift+up", "shift+down", "ctrl+d", "ctrl+u"), key.WithHelp("shift+↑/↓ ctrl+d/u", "scroll preview"))

@@ -73,7 +73,7 @@ func (d *driver) run(cmd tea.Cmd) {
 		}
 	case tea.QuitMsg:
 		d.quit = true
-	case loadedMsg, recentSavedMsg, dirLoadedMsg, previewDebounceMsg, previewFetchedMsg, previewRenderedMsg:
+	case loadedMsg, recentSavedMsg, dirLoadedMsg, refsPartMsg, refSwitchedMsg, previewDebounceMsg, previewFetchedMsg, previewRenderedMsg:
 		d.send(msg)
 	}
 }
