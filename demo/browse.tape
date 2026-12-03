@@ -12,9 +12,12 @@ Output demo/browse.mp4
 Require tweeze
 
 Set Shell "bash"
-Set FontSize 16
-Set Width 1280
-Set Height 760
+# The maintainer's font; on a machine without it the terminal falls back to
+# another monospace font and the GIF looks a little different.
+Set FontFamily "Berkeley Mono"
+Set FontSize 18
+Set Width 1440
+Set Height 860
 Set Padding 16
 Set Theme "Catppuccin Mocha"
 Set TypingSpeed 45ms
