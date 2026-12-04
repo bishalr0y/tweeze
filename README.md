@@ -201,25 +201,6 @@ hello  51bfe3c → b0416fb
 
 `tweeze update templates/hello` updates just that entry. Adding a destination that is already tracked needs `--force`, and a destination must be inside the directory that holds `tweeze.lock`.
 
-## How tweeze compares
-
-Other tools already copy a folder out of a GitHub repository. Here is what each does, taken from its own documentation (checked 2026-12-04; a "No" means its documentation describes no such feature).
-
-| | **tweeze** | [degit](https://github.com/Rich-Harris/degit) | [download-directory.github.io](https://github.com/download-directory/download-directory.github.io) | [GitZip](https://gitzip.org/) | [`git sparse-checkout`](https://git-scm.com/docs/git-sparse-checkout) |
-|---|---|---|---|---|---|
-| Runs as | terminal program | terminal program | web page | browser extension | part of git |
-| Browse in the terminal | **Yes**: `tweeze browse`, with filter and preview | No: with no arguments it only asks for a source and destination | No (browser) | No (browser) | No: you name the directories |
-| Pick several files and folders | **Yes**: `space` in the browser | By typing paths: `--files a,b` | One folder per download | Yes: checkboxes | By directory names (`set DIR1 DIR2`; cone mode takes directories only) |
-| Private repositories | Reuses your `gh` login or `GITHUB_TOKEN` | Falls back to an SSH clone (needs `git` and an SSH key) | Paste a token | A GitHub API token (its settings have a "Private" option) | Your git credentials |
-| Track and update what you copied | **Yes**: `add`, `status`, `diff`, `update` | No | No | No | It is a git checkout, so `git pull` |
-| One binary, nothing else to install | **Yes** | No: needs Node.js 20 or later | n/a | n/a | n/a: needs git |
-| Avoids a full clone | **Yes**: fetches only the files you pick | No history, but it downloads the repository's tar snapshot | Yes: only that folder's files | Yes: only what you check | Partly: `--sparse` and `--filter` limit what is fetched and checked out, but it is still a git clone |
-| Hosts | GitHub only | GitHub, GitLab, Bitbucket, Sourcehut, Gist | GitHub | GitHub | any git remote |
-
-Where the others are the better choice: **degit** works with more hosts than GitHub and caches downloads so it can work offline; the **web tools** need nothing installed; **git** is already on your machine, gives you history and lets you commit back, and `tweeze` does not replace any of that. tweeze is for the case in between: you want *some files* from a GitHub repository, picked from a terminal, and you want to know later when they change upstream. Note that git's own documentation marks `git sparse-checkout` as experimental.
-
-Sources: [degit README](https://github.com/Rich-Harris/degit#readme) and [USAGE](https://github.com/Rich-Harris/degit/blob/master/docs/USAGE.md), [download-directory.github.io README](https://github.com/download-directory/download-directory.github.io#readme), [gitzip.org](https://gitzip.org/) and the [extension's source](https://github.com/GitZip/chrome-extension/blob/master/popup.html), [git-sparse-checkout](https://git-scm.com/docs/git-sparse-checkout) and [git-clone](https://git-scm.com/docs/git-clone).
-
 ## Authentication
 
 ![A private repository fails with no login, then tweeze reuses the gh login and downloads it](demo/auth.gif)

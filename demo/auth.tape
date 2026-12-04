@@ -3,8 +3,8 @@
 # ttyd, ffmpeg and a `gh auth login` or GITHUB_TOKEN that can read the repository
 # below). No token is ever typed or printed: tweeze finds it by itself.
 #
-# It uses the maintainer's private repository bishalr0y/do. To record it with
-# your own, change REPO and FILE.
+# It uses a throwaway private repository that holds nothing but an example
+# config file. To record it with your own, change REPO and FILE.
 
 Output demo/auth.mp4
 
@@ -24,7 +24,7 @@ Set Framerate 25
 
 # Off camera: an empty folder, a short prompt, and the repository to fetch.
 Hide
-Type "export PS1='$ ' TWEEZE_CONFIG_DIR=$(mktemp -d) REPO=bishalr0y/do FILE=.gitignore BARE=$(dirname $(which tweeze)):/usr/bin:/bin && cd $(mktemp -d) && clear"
+Type "export PS1='$ ' TWEEZE_CONFIG_DIR=$(mktemp -d) REPO=bishalr0y/private-demo FILE=config.example.env BARE=$(dirname $(which tweeze)):/usr/bin:/bin && cd $(mktemp -d) && clear"
 Enter
 Show
 
