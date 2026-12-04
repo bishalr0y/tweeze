@@ -32,7 +32,7 @@ func NewEntries(plan *fetch.Plan, cwd, lockDir string) ([]Entry, error) {
 		}
 		dest, err := RelDest(lockDir, abs)
 		if err != nil {
-			return nil, fmt.Errorf("cannot track %s: it must be inside %s, the directory that holds %s", abs, lockDir, FileName)
+			return nil, fmt.Errorf("cannot track %s: it must be inside %s, the directory that holds %s (choose a destination inside it, or run tweeze from another project)", abs, lockDir, FileName)
 		}
 		e := Entry{
 			Source: res.Owner + "/" + res.Repo,

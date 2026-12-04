@@ -23,9 +23,20 @@ const authFix = `run "gh auth login" or set GITHUB_TOKEN`
 type NotFoundError struct {
 	URL           string
 	Authenticated bool
+	// Repo, when set ("owner/repo"), says the repository itself was not found
+	// rather than something inside it; the message then names it and says what
+	// to check.
+	Repo string
 }
 
 func (e *NotFoundError) Error() string {
+	if e.Repo != "" {
+		msg := "repository " + e.Repo + " not found"
+		if e.Authenticated {
+			return msg + ": misspelled, or private and your token has no access? \"tweeze auth status\" shows which token is used"
+		}
+		return msg + ": misspelled, or private? " + authFix
+	}
 	msg := "not found: " + e.URL
 	if !e.Authenticated {
 		msg += " (if this is a private repository, authenticate: " + authFix + ")"

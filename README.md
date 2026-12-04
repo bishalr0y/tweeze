@@ -203,6 +203,8 @@ hello  51bfe3c → b0416fb
 
 ## Authentication
 
+![A private repository fails with no login, then tweeze reuses the gh login and downloads it](demo/auth.gif)
+
 tweeze looks for a token in this order and uses the first it finds:
 
 1. `--token`
@@ -222,6 +224,37 @@ Rate limit:   4948/5000 requests remaining, resets at 13:48:27 IST (in 21m18s)
 
 Run `gh auth login` or set `GITHUB_TOKEN` to lift the anonymous limit and reach private repositories. For a fine-grained token, read-only access to **Contents** and **Metadata** of the repositories you need is enough.
 
+## Command reference
+
+Every command also has `--help` with examples. `<source>` is any of the [source forms](#sources).
+
+| Command | What it does |
+|---|---|
+| `tweeze` | In a terminal: open the repository prompt (recent repositories listed). Otherwise: print help. |
+| `tweeze browse <owner/repo[@ref]>` | Browse a repository in the terminal: filter, preview, pick, download, track. [Keys](#the-terminal-browser). |
+| `tweeze get <source> [-o dest] [--force]` | Download a file or folder. Never overwrites without `--force`. |
+| `tweeze add <source> [-o dest] [--force]` | `get`, and record it in `tweeze.lock`. `--force` also re-adds a tracked destination. |
+| `tweeze status [--exit-code]` | What changed upstream and locally, per tracked file. `--exit-code`: exit 1 if anything is not up to date. |
+| `tweeze diff [dest]` | Unified diff from your copy to upstream. |
+| `tweeze update [dest...] [--force]` | Pull upstream in. `--force` makes the files match upstream exactly, discarding local changes. |
+| `tweeze remove <dest> [--keep-files] [--force]` | Stop tracking and delete the files tweeze wrote. `--keep-files` keeps them; `--force` also deletes edited ones. |
+| `tweeze auth status` | Which token is used, who it is, and the rate limit. |
+| `tweeze completion bash\|zsh\|fish\|powershell` | Print the shell completion script. |
+| `tweeze version` | Version, commit and build date. |
+
+**Flags for every command**
+
+| Flag | |
+|---|---|
+| `--token <token>` | GitHub token (overrides `GITHUB_TOKEN`, `GH_TOKEN` and `gh`) |
+| `-v`, `--verbose` | show the token source and every HTTP request (never the token) |
+| `--no-color` | plain output, no progress bar (`NO_COLOR` works too) |
+| `-j`, `--jobs N` | parallel downloads (default 8) |
+
+**Exit codes.** `0` success. `1` an error, or: `status --exit-code` found something not up to date, `update` skipped a conflict, `status` could not check an entry. Errors go to stderr; stdout carries only results.
+
+**Environment.** `GITHUB_TOKEN`, `GH_TOKEN` (token), `NO_COLOR`, `TWEEZE_CONFIG_DIR` (where `recent.json` lives, instead of the user config directory).
+
 ## Shell completion and man pages
 
 Homebrew installs both. Otherwise:
@@ -238,10 +271,10 @@ Completion knows your tracked destinations (for `update`, `diff`, `remove`) and 
 make build   # ./tweeze
 make test    # go test -race ./...
 make lint    # go vet + golangci-lint
-make demo    # re-record demo/browse.gif (needs vhs and a GitHub token)
+make demo    # re-record the GIFs in demo/ (needs vhs and a GitHub token)
 ```
 
-Tests run against an in-memory fake of GitHub and never touch the network.
+Tests run against an in-memory fake of GitHub and never touch the network. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

@@ -28,12 +28,16 @@ lint:
 # and no dithering, which keeps terminal text sharp. GitHub shows README images
 # up to 5 MB, and a recording's size varies a little from run to run, so the
 # palette starts at 96 colours and is cut down in steps until the GIF fits.
+# demo/auth.tape needs a private repository of your own: see the tape's header.
 TAPES ?= $(wildcard demo/*.tape)
 GIF_MAX_BYTES ?= 5000000
 
 demo: build
 	@set -e; for tape in $(TAPES); do \
 		name=$${tape%.tape}; \
+		if [ "$$name" = demo/auth ] && [ -z "$$DEMO_REPO" ]; then \
+			echo "skipping $$tape: set DEMO_REPO (a private repository you can read) to record it"; continue; \
+		fi; \
 		echo "recording $$tape"; \
 		PATH="$(CURDIR):$$PATH" vhs $$tape; \
 		for colors in 96 80 64 48; do \
