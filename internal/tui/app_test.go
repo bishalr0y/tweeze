@@ -75,7 +75,7 @@ func TestErrorsAreShownInlineOnThePromptAndKeepTheInput(t *testing.T) {
 		d := newDriver(t, f.opts(""))
 		d.typeText("o/priv")
 		d.key("enter")
-		d.contains("Open a repository", "✗", "not found", "private repository", "gh auth login")
+		d.contains("Open a repository", "✗", "not found", "or private?", "gh auth login")
 		d.contains("o/priv") // what was typed is still there to fix
 		d.lacks("Loading")
 	})

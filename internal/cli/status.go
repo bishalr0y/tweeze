@@ -32,6 +32,8 @@ changes themselves.
 
 The exit code is 0 unless something could not be checked. With --exit-code it
 is also 1 when anything is not up to date, which is handy in CI.`,
+		Example: `  tweeze status
+  tweeze status --exit-code    # fail a CI job when tracked files drift`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return interrupted(a.status(cmd.Context(), exitCode))

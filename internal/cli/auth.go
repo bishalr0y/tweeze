@@ -15,6 +15,11 @@ func newAuthCmd(a *app) *cobra.Command {
 	auth := &cobra.Command{
 		Use:   "auth",
 		Short: "Inspect GitHub authentication",
+		Long: `Inspect how tweeze authenticates to GitHub. tweeze uses the first token it
+finds: the --token flag, GITHUB_TOKEN, GH_TOKEN, then your GitHub CLI login
+("gh auth token"). Without one, requests are anonymous: public repositories only,
+60 requests an hour.`,
+		Example: `  tweeze auth status`,
 	}
 	auth.AddCommand(&cobra.Command{
 		Use:   "status",
@@ -22,6 +27,8 @@ func newAuthCmd(a *app) *cobra.Command {
 		Long: `Show where tweeze finds its GitHub token (the --token flag, GITHUB_TOKEN,
 GH_TOKEN, then "gh auth token"), who it authenticates as, and how many API
 requests remain.`,
+		Example: `  tweeze auth status
+  tweeze auth status --token "$MY_TOKEN"`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return a.authStatus(cmd.Context()) },
 	})

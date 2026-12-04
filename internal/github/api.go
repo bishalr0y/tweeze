@@ -57,6 +57,10 @@ func (c *Client) DefaultBranch(ctx context.Context, owner, repo string) (string,
 		DefaultBranch string `json:"default_branch"`
 	}
 	if err := c.GetJSON(ctx, c.repoURL(owner, repo), &out); err != nil {
+		var nf *NotFoundError
+		if errors.As(err, &nf) {
+			nf.Repo = owner + "/" + repo // say which repository, and what to check
+		}
 		return "", err
 	}
 	if out.DefaultBranch == "" {

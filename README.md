@@ -201,7 +201,28 @@ hello  51bfe3c → b0416fb
 
 `tweeze update templates/hello` updates just that entry. Adding a destination that is already tracked needs `--force`, and a destination must be inside the directory that holds `tweeze.lock`.
 
+## How tweeze compares
+
+Other tools already copy a folder out of a GitHub repository. Here is what each does, taken from its own documentation (checked 2026-12-04; a "No" means its documentation describes no such feature).
+
+| | **tweeze** | [degit](https://github.com/Rich-Harris/degit) | [download-directory.github.io](https://github.com/download-directory/download-directory.github.io) | [GitZip](https://gitzip.org/) | [`git sparse-checkout`](https://git-scm.com/docs/git-sparse-checkout) |
+|---|---|---|---|---|---|
+| Runs as | terminal program | terminal program | web page | browser extension | part of git |
+| Browse in the terminal | **Yes**: `tweeze browse`, with filter and preview | No: with no arguments it only asks for a source and destination | No (browser) | No (browser) | No: you name the directories |
+| Pick several files and folders | **Yes**: `space` in the browser | By typing paths: `--files a,b` | One folder per download | Yes: checkboxes | By directory names (`set DIR1 DIR2`; cone mode takes directories only) |
+| Private repositories | Reuses your `gh` login or `GITHUB_TOKEN` | Falls back to an SSH clone (needs `git` and an SSH key) | Paste a token | A GitHub API token (its settings have a "Private" option) | Your git credentials |
+| Track and update what you copied | **Yes**: `add`, `status`, `diff`, `update` | No | No | No | It is a git checkout, so `git pull` |
+| One binary, nothing else to install | **Yes** | No: needs Node.js 20 or later | n/a | n/a | n/a: needs git |
+| Avoids a full clone | **Yes**: fetches only the files you pick | No history, but it downloads the repository's tar snapshot | Yes: only that folder's files | Yes: only what you check | Partly: `--sparse` and `--filter` limit what is fetched and checked out, but it is still a git clone |
+| Hosts | GitHub only | GitHub, GitLab, Bitbucket, Sourcehut, Gist | GitHub | GitHub | any git remote |
+
+Where the others are the better choice: **degit** works with more hosts than GitHub and caches downloads so it can work offline; the **web tools** need nothing installed; **git** is already on your machine, gives you history and lets you commit back, and `tweeze` does not replace any of that. tweeze is for the case in between: you want *some files* from a GitHub repository, picked from a terminal, and you want to know later when they change upstream. Note that git's own documentation marks `git sparse-checkout` as experimental.
+
+Sources: [degit README](https://github.com/Rich-Harris/degit#readme) and [USAGE](https://github.com/Rich-Harris/degit/blob/master/docs/USAGE.md), [download-directory.github.io README](https://github.com/download-directory/download-directory.github.io#readme), [gitzip.org](https://gitzip.org/) and the [extension's source](https://github.com/GitZip/chrome-extension/blob/master/popup.html), [git-sparse-checkout](https://git-scm.com/docs/git-sparse-checkout) and [git-clone](https://git-scm.com/docs/git-clone).
+
 ## Authentication
+
+![A private repository fails with no login, then tweeze reuses the gh login and downloads it](demo/auth.gif)
 
 tweeze looks for a token in this order and uses the first it finds:
 
@@ -222,6 +243,37 @@ Rate limit:   4948/5000 requests remaining, resets at 13:48:27 IST (in 21m18s)
 
 Run `gh auth login` or set `GITHUB_TOKEN` to lift the anonymous limit and reach private repositories. For a fine-grained token, read-only access to **Contents** and **Metadata** of the repositories you need is enough.
 
+## Command reference
+
+Every command also has `--help` with examples. `<source>` is any of the [source forms](#sources).
+
+| Command | What it does |
+|---|---|
+| `tweeze` | In a terminal: open the repository prompt (recent repositories listed). Otherwise: print help. |
+| `tweeze browse <owner/repo[@ref]>` | Browse a repository in the terminal: filter, preview, pick, download, track. [Keys](#the-terminal-browser). |
+| `tweeze get <source> [-o dest] [--force]` | Download a file or folder. Never overwrites without `--force`. |
+| `tweeze add <source> [-o dest] [--force]` | `get`, and record it in `tweeze.lock`. `--force` also re-adds a tracked destination. |
+| `tweeze status [--exit-code]` | What changed upstream and locally, per tracked file. `--exit-code`: exit 1 if anything is not up to date. |
+| `tweeze diff [dest]` | Unified diff from your copy to upstream. |
+| `tweeze update [dest...] [--force]` | Pull upstream in. `--force` makes the files match upstream exactly, discarding local changes. |
+| `tweeze remove <dest> [--keep-files] [--force]` | Stop tracking and delete the files tweeze wrote. `--keep-files` keeps them; `--force` also deletes edited ones. |
+| `tweeze auth status` | Which token is used, who it is, and the rate limit. |
+| `tweeze completion bash\|zsh\|fish\|powershell` | Print the shell completion script. |
+| `tweeze version` | Version, commit and build date. |
+
+**Flags for every command**
+
+| Flag | |
+|---|---|
+| `--token <token>` | GitHub token (overrides `GITHUB_TOKEN`, `GH_TOKEN` and `gh`) |
+| `-v`, `--verbose` | show the token source and every HTTP request (never the token) |
+| `--no-color` | plain output, no progress bar (`NO_COLOR` works too) |
+| `-j`, `--jobs N` | parallel downloads (default 8) |
+
+**Exit codes.** `0` success. `1` an error, or: `status --exit-code` found something not up to date, `update` skipped a conflict, `status` could not check an entry. Errors go to stderr; stdout carries only results.
+
+**Environment.** `GITHUB_TOKEN`, `GH_TOKEN` (token), `NO_COLOR`, `TWEEZE_CONFIG_DIR` (where `recent.json` lives, instead of the user config directory).
+
 ## Shell completion and man pages
 
 Homebrew installs both. Otherwise:
@@ -238,10 +290,10 @@ Completion knows your tracked destinations (for `update`, `diff`, `remove`) and 
 make build   # ./tweeze
 make test    # go test -race ./...
 make lint    # go vet + golangci-lint
-make demo    # re-record demo/browse.gif (needs vhs and a GitHub token)
+make demo    # re-record the GIFs in demo/ (needs vhs and a GitHub token)
 ```
 
-Tests run against an in-memory fake of GitHub and never touch the network.
+Tests run against an in-memory fake of GitHub and never touch the network. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
