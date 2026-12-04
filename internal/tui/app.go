@@ -147,7 +147,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.onLoaded(msg)
 
 	case startDownloadMsg:
-		return m.beginDownload()
+		return m.beginDownload(msg.track)
 
 	case dlPlanMsg, dlEventMsg:
 		return m.routeDownload(msg)
@@ -177,7 +177,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // beginDownload opens the download screen for the selection, or for the item
 // under the cursor when nothing is selected.
-func (m *Model) beginDownload() (tea.Model, tea.Cmd) {
+func (m *Model) beginDownload(track bool) (tea.Model, tea.Cmd) {
 	if m.screen != screenBrowser {
 		return m, nil
 	}
@@ -187,7 +187,7 @@ func (m *Model) beginDownload() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	m.dlID++
-	m.download = newDownload(m.theme, m.ctx, m.opts.Backend, paths, m.dlID, m.width, m.browserHeight())
+	m.download = newDownload(m.theme, m.ctx, m.opts.Backend, paths, m.dlID, m.width, m.browserHeight(), track)
 	m.screen = screenDownload
 	return m, planCmd(m.ctx, m.browser.tree, m.browser.res, paths, m.dlID)
 }
@@ -200,6 +200,7 @@ func (m *Model) routeDownload(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.screen == screenDownload && m.download.leave {
 		m.screen = screenBrowser
 		m.browser.notice = m.download.notice
+		m.browser.tracked = trackedPaths(m.browser.res) // a download may have added entries
 		m.download = downloadModel{}
 	}
 	return m, cmd

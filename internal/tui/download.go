@@ -15,14 +15,17 @@ import (
 	"charm.land/bubbles/v2/spinner"
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/bishalr0y/tweeze/internal/fetch"
 	"github.com/bishalr0y/tweeze/internal/github"
 	"github.com/bishalr0y/tweeze/internal/humanize"
+	"github.com/bishalr0y/tweeze/internal/lock"
 )
 
-// startDownloadMsg is sent by the browser when the user presses d.
-type startDownloadMsg struct{}
+// startDownloadMsg is sent by the browser when the user presses d, or a to
+// download and track.
+type startDownloadMsg struct{ track bool }
 
 // dlPlanMsg is the result of planning the selection (which may need the
 // network in a lazily loaded tree).
@@ -77,7 +80,16 @@ type downloadModel struct {
 	cands []string // path completions offered by tab
 
 	conflicts []string
+	tracked   []string // destinations tweeze.lock already tracks
 	force     bool
+
+	track      bool // record the download in tweeze.lock
+	cwd        string
+	lockPath   string // where the lockfile is, or would be
+	lockExists bool
+	pending    *lock.Pending
+	lockNote   string // what the summary says about tracking
+	lockErr    error  // the files are down but tweeze.lock could not be written
 
 	cancel context.CancelFunc
 	events <-chan fetch.Event
@@ -98,7 +110,7 @@ type downloadModel struct {
 	notice string // what the browser says on return
 }
 
-func newDownload(theme Theme, ctx context.Context, be Backend, paths []string, id, w, h int) downloadModel {
+func newDownload(theme Theme, ctx context.Context, be Backend, paths []string, id, w, h int, track bool) downloadModel {
 	in := textinput.New()
 	in.Prompt = ""
 	in.CharLimit = 500
@@ -111,8 +123,13 @@ func newDownload(theme Theme, ctx context.Context, be Backend, paths []string, i
 	in.SetStyles(st)
 	sp := spinner.New(spinner.WithSpinner(spinner.Dot), spinner.WithStyle(theme.Accent))
 	d := downloadModel{
-		theme: theme, ctx: ctx, be: be, paths: paths, id: id,
+		theme: theme, ctx: ctx, be: be, paths: paths, id: id, track: track,
 		input: in, spin: sp, rowAt: map[string]int{}, width: w, height: h,
+	}
+	d.cwd, _ = os.Getwd()
+	d.lockPath, d.lockExists = "", false
+	if p, existed, err := lock.Locate(d.cwd); err == nil {
+		d.lockPath, d.lockExists = p, existed
 	}
 	d.setSize(w, h)
 	return d
@@ -229,6 +246,11 @@ func (d downloadModel) onKey(k tea.KeyPressMsg) (downloadModel, tea.Cmd) {
 			return d.finish("download cancelled"), nil
 		case "enter":
 			return d.submit()
+		case "ctrl+t":
+			d.track = !d.track
+			d.hint = ""
+			d.replan()
+			return d, nil
 		case "tab":
 			d.input.SetValue(d.completeInput())
 			d.input.CursorEnd()
@@ -241,7 +263,7 @@ func (d downloadModel) onKey(k tea.KeyPressMsg) (downloadModel, tea.Cmd) {
 		case "o", "y":
 			return d.start(true)
 		case "esc", "n", "backspace":
-			d.state, d.conflicts = dlForm, nil
+			d.state, d.conflicts, d.tracked = dlForm, nil, nil
 			return d, d.input.Focus()
 		}
 	case dlRunning:
@@ -252,7 +274,11 @@ func (d downloadModel) onKey(k tea.KeyPressMsg) (downloadModel, tea.Cmd) {
 	case dlDone:
 		switch k.String() {
 		case "enter", "esc", "q":
-			return d.finish(fmt.Sprintf("downloaded %s → %s", fileCount(d.done.Files), displayDest(d.plan.Dest))), nil
+			note := fmt.Sprintf("downloaded %s → %s", fileCount(d.done.Files), displayDest(d.plan.Dest))
+			if d.lockNote != "" {
+				note += " · tracked in " + d.displayLock(d.pending.Path)
+			}
+			return d.finish(note), nil
 		}
 	case dlFailed:
 		switch k.String() {
@@ -278,6 +304,22 @@ func stay(n int) string {
 	return "stay"
 }
 
+func entryCount(n int) string {
+	if n == 1 {
+		return "1 entry"
+	}
+	return fmt.Sprintf("%d entries", n)
+}
+
+// displayLock shows the lockfile path relative to the working directory when
+// it lies inside it.
+func (d downloadModel) displayLock(p string) string {
+	if rel, err := filepath.Rel(d.cwd, p); err == nil {
+		return displayDest(rel)
+	}
+	return p
+}
+
 func fileCount(n int) string {
 	if n == 1 {
 		return "1 file"
@@ -294,7 +336,8 @@ func (d downloadModel) finish(notice string) downloadModel {
 	return d
 }
 
-// submit checks the destination for existing files before anything is written.
+// submit checks the destination before anything is written: files that exist
+// and, when tracking, destinations the lockfile already has.
 func (d downloadModel) submit() (downloadModel, tea.Cmd) {
 	if d.plan == nil {
 		return d, nil // the destination is not valid: the hint says why
@@ -308,8 +351,19 @@ func (d downloadModel) submit() (downloadModel, tea.Cmd) {
 		d.hint = err.Error()
 		return d, nil
 	}
-	if len(conflicts) > 0 {
-		d.state, d.conflicts = dlConflict, conflicts
+	var tracked []string
+	if d.track {
+		if _, err := lock.Prepare(d.cwd, d.plan, false); err != nil {
+			var at *lock.AlreadyTrackedError
+			if !errors.As(err, &at) {
+				d.hint = err.Error()
+				return d, nil
+			}
+			tracked = at.Dests
+		}
+	}
+	if len(conflicts) > 0 || len(tracked) > 0 {
+		d.state, d.conflicts, d.tracked = dlConflict, conflicts, tracked
 		d.input.Blur()
 		return d, nil
 	}
@@ -317,6 +371,15 @@ func (d downloadModel) submit() (downloadModel, tea.Cmd) {
 }
 
 func (d downloadModel) start(force bool) (downloadModel, tea.Cmd) {
+	d.pending = nil
+	if d.track {
+		p, err := lock.Prepare(d.cwd, d.plan, force)
+		if err != nil {
+			d.state, d.hint = dlForm, err.Error()
+			return d, d.input.Focus()
+		}
+		d.pending = p
+	}
 	ctx, cancel := context.WithCancel(d.ctx)
 	d.cancel = cancel
 	d.force = force
@@ -365,6 +428,13 @@ func (d downloadModel) onEvent(msg dlEventMsg) (downloadModel, tea.Cmd) {
 	case fetch.Done:
 		d.done = ev
 		d.state = dlDone
+		if d.pending != nil {
+			if err := d.pending.Commit(); err != nil {
+				d.lockErr = err
+			} else {
+				d.lockNote = fmt.Sprintf("tracked %s in %s", entryCount(len(d.pending.Entries)), d.displayLock(d.pending.Path))
+			}
+		}
 		return d, nil
 	case fetch.Failed:
 		if d.state == dlCancelling || errors.Is(ev.Err, context.Canceled) {
@@ -504,12 +574,27 @@ func (d downloadModel) summaryLine() string {
 
 func (d downloadModel) formLines(iw int) (top, bottom []string) {
 	t := d.theme
+	box, hintText := "[ ]", "ctrl+t to turn on"
+	if d.track {
+		box, hintText = "[x]", "ctrl+t to turn off"
+	}
 	top = append(top,
 		"destination: "+d.input.View(),
-		t.Subtle.Render("track in tweeze.lock: [ ]  coming in v0.3"),
-		"",
-		t.Accent.Render(d.summaryLine()),
+		"track in tweeze.lock: "+t.Accent.Render(box)+"  "+t.Subtle.Render(hintText),
 	)
+	if d.track && d.plan != nil {
+		where := "tweeze.lock"
+		if d.lockPath != "" {
+			where = d.displayLock(d.lockPath)
+			if !d.lockExists {
+				where += " (new)"
+			}
+		}
+		top = append(top, t.Subtle.Render("  → "+entryCount(len(d.plan.Items))+" in "+where))
+	} else {
+		top = append(top, "")
+	}
+	top = append(top, "", t.Accent.Render(d.summaryLine()))
 	for _, p := range d.paths {
 		top = append(top, "  "+d.itemLabel(p))
 	}
@@ -520,7 +605,10 @@ func (d downloadModel) formLines(iw int) (top, bottom []string) {
 		top = append(top, "", t.Subtle.Render(strings.Join(d.cands, "  ")))
 	}
 	if d.hint != "" {
-		top = append(top, "", t.Error.Render("✗ "+d.hint))
+		top = append(top, "")
+		for _, l := range strings.Split(ansi.Wrap("✗ "+d.hint, iw, ""), "\n") {
+			top = append(top, t.Error.Render(l))
+		}
 	}
 	hint := "enter download  tab complete  esc cancel"
 	bottom = []string{t.Subtle.Render(hint)}
@@ -562,18 +650,34 @@ func (d downloadModel) skippedNote() string {
 
 func (d downloadModel) conflictLines(iw int) (top, bottom []string) {
 	t := d.theme
-	top = append(top, t.Banner.Render(fmt.Sprintf("⚠ %s already %s in %s:", fileCount(len(d.conflicts)), exist(len(d.conflicts)), displayDest(d.plan.Dest))))
-	shown := d.conflicts
-	if len(shown) > 8 {
-		shown = shown[:8]
+	if len(d.conflicts) > 0 {
+		top = append(top, t.Banner.Render(fmt.Sprintf("⚠ %s already %s in %s:", fileCount(len(d.conflicts)), exist(len(d.conflicts)), displayDest(d.plan.Dest))))
+		shown := d.conflicts
+		if len(shown) > 8 {
+			shown = shown[:8]
+		}
+		for _, c := range shown {
+			top = append(top, "  "+c)
+		}
+		if more := len(d.conflicts) - len(shown); more > 0 {
+			top = append(top, t.Subtle.Render(fmt.Sprintf("  … and %d more", more)))
+		}
 	}
-	for _, c := range shown {
-		top = append(top, "  "+c)
+	if len(d.tracked) > 0 {
+		if len(top) > 0 {
+			top = append(top, "")
+		}
+		top = append(top, t.Banner.Render(fmt.Sprintf("⚠ already tracked in tweeze.lock (%d):", len(d.tracked))))
+		for i, p := range d.tracked {
+			if i == 5 {
+				top = append(top, t.Subtle.Render(fmt.Sprintf("  … and %d more", len(d.tracked)-i)))
+				break
+			}
+			top = append(top, "  "+p)
+		}
+		top = append(top, t.Subtle.Render("  overwriting replaces the entries and the files, local changes included"))
 	}
-	if more := len(d.conflicts) - len(shown); more > 0 {
-		top = append(top, t.Subtle.Render(fmt.Sprintf("  … and %d more", more)))
-	}
-	bottom = []string{t.Subtle.Render("o overwrite them  esc change the destination")}
+	bottom = []string{t.Subtle.Render("o overwrite  esc change the destination")}
 	return top, bottom
 }
 
@@ -594,7 +698,13 @@ func (d downloadModel) doneLines(iw, rows int) (top, bottom []string) {
 	t := d.theme
 	top = append(top, t.Accent.Render(fmt.Sprintf("✓ %s · %s downloaded in %s", fileCount(d.done.Files), humanize.Size(d.done.Bytes), elapsed(d.done.Elapsed))),
 		"  → "+displayDest(d.plan.Dest))
-	top = append(top, d.warningLines(iw, max(rows-6, 1))...)
+	switch {
+	case d.lockErr != nil:
+		top = append(top, "", t.Error.Render("✗ the files are down, but tweeze.lock could not be written:"), "  "+d.lockErr.Error())
+	case d.lockNote != "":
+		top = append(top, "  "+t.Accent.Render("↻")+" "+d.lockNote)
+	}
+	top = append(top, d.warningLines(iw, max(rows-9, 1))...)
 	return top, []string{t.Subtle.Render("enter back to the browser")}
 }
 
@@ -686,7 +796,7 @@ func bar(t Theme, got, total int64, w int) string {
 func (d downloadModel) keys() help.KeyMap {
 	switch d.state {
 	case dlForm:
-		return screenKeys{short: []key.Binding{keyStartDL, keyComplete, keyCancel, keyHelp}}
+		return screenKeys{short: []key.Binding{keyStartDL, keyComplete, keyToggleTrack, keyCancel, keyHelp}}
 	case dlConflict:
 		return screenKeys{short: []key.Binding{keyOverwrite, keyBackDest, keyHelp}}
 	case dlRunning, dlCancelling:

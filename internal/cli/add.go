@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"path/filepath"
 
@@ -68,25 +67,8 @@ func (a *app) add(ctx context.Context, rawSource, out string, force bool) error 
 
 	// Everything that can be checked is checked before downloading, so a
 	// refusal never leaves files behind.
-	lockPath, existed, err := lock.Locate(cwd)
+	pending, err := lock.Prepare(cwd, plan, force)
 	if err != nil {
-		return err
-	}
-	lf := lock.New()
-	if existed {
-		if lf, err = lock.Load(lockPath); err != nil {
-			return err
-		}
-	}
-	entry, err := newEntry(plan, filepath.Dir(lockPath))
-	if err != nil {
-		return err
-	}
-	if lf.Find(entry.Dest) != nil && !force {
-		return fmt.Errorf("%s is already tracked; use --force to re-add it (this overwrites its files, including local changes)", entry.Dest)
-	}
-	trial := &lock.File{Version: lock.Version, Entries: append([]lock.Entry(nil), lf.Entries...)}
-	if err := trial.Upsert(entry); err != nil {
 		return err
 	}
 
@@ -95,44 +77,11 @@ func (a *app) add(ctx context.Context, rawSource, out string, force bool) error 
 		return err // the lockfile is untouched
 	}
 
-	if err := lf.Upsert(entry); err != nil {
-		return err
-	}
-	if err := lf.Save(lockPath); err != nil {
+	if err := pending.Commit(); err != nil {
 		return fmt.Errorf("the files were downloaded, but %s could not be written: %w", lock.FileName, err)
 	}
-	_, _ = fmt.Fprintf(a.out, "  tracked %s in %s\n", entry.Dest, displayPath(cwd, lockPath))
+	_, _ = fmt.Fprintf(a.out, "  tracked %s in %s\n", pending.Entries[0].Dest, displayPath(cwd, pending.Path))
 	return nil
-}
-
-// newEntry builds the lock entry for a plan: what was asked for, what it
-// resolved to, and the blob SHA of every file that will be written.
-func newEntry(plan *fetch.Plan, lockDir string) (lock.Entry, error) {
-	res := plan.Resolved
-	dest, err := lock.RelDest(lockDir, plan.Dest)
-	if err != nil {
-		return lock.Entry{}, fmt.Errorf("cannot track %s: it must be inside %s, the directory that holds %s", plan.Dest, lockDir, lock.FileName)
-	}
-	e := lock.Entry{
-		Source: res.Owner + "/" + res.Repo,
-		Path:   res.Path,
-		Ref:    res.Ref,
-		Commit: res.Commit,
-		Dest:   dest,
-		Files:  map[string]string{},
-	}
-	if !plan.IsDir {
-		e.Kind = lock.KindFile
-	}
-	for _, j := range plan.Jobs {
-		if j.SkipReason() == "" {
-			e.Files[j.Rel] = j.Entry.SHA
-		}
-	}
-	if e.IsFile() && len(e.Files) == 0 {
-		return lock.Entry{}, errors.New("there is nothing to track: this file is skipped on this platform")
-	}
-	return e, nil
 }
 
 // displayPath shows p relative to cwd when it lies inside it.

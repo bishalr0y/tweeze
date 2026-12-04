@@ -59,12 +59,15 @@ Any [source](#sources) works, and a path opens the browser in that folder. It ne
 | `shift+↑` `shift+↓`, `ctrl+d` `ctrl+u` | scroll the preview without leaving the list |
 | `b` | switch branch or tag (fuzzy; type any ref or commit and press `enter`) |
 | `d` | download the selection, or the item under the cursor if nothing is selected |
+| `a` | the same, and **track** it in `tweeze.lock` so it can be updated later (one entry per selected item) |
 | `?` | show every key |
 | `esc` / `q` | back to the repository prompt / quit |
 
 The preview renders markdown, highlights code, and says `binary` or `large file` instead of downloading those. Contents are fetched after the cursor rests for a moment and cached, so scrolling a long list costs nothing.
 
-On `d` you choose the destination (prefilled like `get`; `tab` completes folder names). Several selected items keep their layout relative to their common folder. Existing files are listed first, and are replaced only if you press `o`. `esc` cancels a running download and leaves no partial files.
+On `d` or `a` you choose the destination (prefilled like `get`; `tab` completes folder names). Several selected items keep their layout relative to their common folder. Existing files are listed first, and are replaced only if you press `o`. `esc` cancels a running download and leaves no partial files.
+
+Tracking (`a`, or `ctrl+t` on the destination screen) does what `tweeze add` does: the files are recorded in `tweeze.lock`, which lives at the root of your git project. Several selected items become one entry each, a destination that is already tracked is refused unless you press `o`, and items that are tracked are marked `↻` in the browser. Check them later with `tweeze status`.
 
 ## Usage
 

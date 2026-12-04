@@ -226,7 +226,7 @@ func TestDownloadFormForASelection(t *testing.T) {
 	size := len(twReadme) + len(twPackage) + len(twIcon) + len(twSVG)
 	d.contains("download 3 items → "+dot("with-tailwindcss"),
 		"destination: "+dot("with-tailwindcss"),
-		"track in tweeze.lock: [ ]  coming in v0.3",
+		"track in tweeze.lock: [ ]  ctrl+t to turn on",
 		fmt.Sprintf("4 files · %d B", size),
 		"README.md", "public", "package.json",
 		"enter download  tab complete  esc cancel")
@@ -395,7 +395,7 @@ func TestDownloadConflictIsShownBeforeAnythingIsWritten(t *testing.T) {
 	d.key("d")
 	d.key("enter")
 
-	d.contains("⚠ 1 file already exists in "+dot("with-tailwindcss"), "README.md", "o overwrite them  esc change the destination")
+	d.contains("⚠ 1 file already exists in "+dot("with-tailwindcss"), "README.md", "o overwrite  esc change the destination")
 	eq(t, onDisk(t, dest), map[string]string{"README.md": "MINE"}) // nothing written, not even package.json
 
 	// esc goes back to the destination, where it can be changed.

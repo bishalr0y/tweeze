@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/bishalr0y/tweeze/internal/fetch"
+	"github.com/bishalr0y/tweeze/internal/github"
 	"github.com/bishalr0y/tweeze/internal/github/githubtest"
 )
 
@@ -279,4 +280,63 @@ func TestRunStillRefusesToOverwriteAfterTheRefactor(t *testing.T) {
 	if tree(t, dest)["x.ts"] != "x" {
 		t.Error("force overwrites")
 	}
+}
+
+func TestPlanItemsRecordWhatWasAskedFor(t *testing.T) {
+	e := selectionEnv(t)
+	dest := filepath.Join(t.TempDir(), "out")
+
+	// Several paths: one item each, laid out beneath the destination.
+	p := e.selection(t, dest, "examples/a/sub", "examples/a/x.ts", "examples/b")
+	want := []fetch.Item{
+		{Path: "examples/a/sub", IsDir: true, Dest: filepath.Join(dest, "a", "sub")},
+		{Path: "examples/a/x.ts", IsDir: false, Dest: filepath.Join(dest, "a", "x.ts")},
+		{Path: "examples/b", IsDir: true, Dest: filepath.Join(dest, "b")},
+	}
+	if !reflect.DeepEqual(p.Items, want) {
+		t.Errorf("items:\n got  %+v\n want %+v", p.Items, want)
+	}
+
+	// One folder, one file, and the plain NewPlan agree with the destination.
+	p = e.selection(t, dest, "examples/a")
+	if len(p.Items) != 1 || p.Items[0] != (fetch.Item{Path: "examples/a", IsDir: true, Dest: p.Dest}) {
+		t.Errorf("one folder: %+v (dest %s)", p.Items, p.Dest)
+	}
+	p = e.selection(t, dest, "examples/a/x.ts")
+	if len(p.Items) != 1 || p.Items[0] != (fetch.Item{Path: "examples/a/x.ts", IsDir: false, Dest: p.Dest}) {
+		t.Errorf("one file: %+v (dest %s)", p.Items, p.Dest)
+	}
+	np, err := fetch.NewPlan(ctx, e.tree, withPath(e.res, "examples/a"), dest)
+	if err != nil || len(np.Items) != 1 || np.Items[0] != (fetch.Item{Path: "examples/a", IsDir: true, Dest: dest}) {
+		t.Errorf("NewPlan: %+v %v", np.Items, err)
+	}
+}
+
+func TestWithDestRetargetsTheItemsToo(t *testing.T) {
+	e := selectionEnv(t)
+	p := e.selection(t, "", "examples/a/sub", "examples/a/x.ts")
+	q, err := p.WithDest("elsewhere")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []fetch.Item{
+		{Path: "examples/a/sub", IsDir: true, Dest: filepath.Join("elsewhere", "sub")},
+		{Path: "examples/a/x.ts", IsDir: false, Dest: filepath.Join("elsewhere", "x.ts")},
+	}
+	if !reflect.DeepEqual(q.Items, want) {
+		t.Errorf("items = %+v", q.Items)
+	}
+	if p.Items[0].Dest != filepath.Join("a", "sub") {
+		t.Errorf("the original plan changed: %+v", p.Items)
+	}
+	// A single folder follows the destination itself.
+	one, _ := e.selection(t, "", "examples/a/sub").WithDest("moved")
+	if one.Items[0].Dest != "moved" {
+		t.Errorf("single folder item dest = %q", one.Items[0].Dest)
+	}
+}
+
+func withPath(r github.Resolved, p string) github.Resolved {
+	r.Path = p
+	return r
 }
