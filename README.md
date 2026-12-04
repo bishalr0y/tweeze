@@ -28,7 +28,7 @@ $ tweeze get vercel/next.js/examples/blog-starter@v15.0.0
 **Homebrew** (macOS and Linux)
 
 ```sh
-brew install bishalr0y/bishalr0y/tweeze
+brew install bishalr0y/tap/tweeze
 ```
 
 **Go**
