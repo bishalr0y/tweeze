@@ -21,7 +21,7 @@ $ tweeze get vercel/next.js/examples/blog-starter@v15.0.0
 ✓ 53 files downloaded in 2.9s
 ```
 
-> **Status:** `get`, `auth` and the terminal browser (`browse`) are the headline. Commands that track downloads so they can be updated when upstream changes (`add`, `status`, `diff`, `update`, `remove`) are in too; see `tweeze --help`, with a full guide to come.
+**And keep it up to date.** `tweeze add` is `get` plus a record in `tweeze.lock`, so later `tweeze status` shows what changed upstream and `tweeze update` pulls it in without touching your own edits. See [Track and update](#track-and-update).
 
 ## Install
 
@@ -120,6 +120,86 @@ Things tweeze can't copy are skipped or flagged, not silently mangled: git submo
 | `-v`, `--verbose` | show the token source and every HTTP request (never the token) |
 | `--no-color` | plain output, no progress bar |
 | `-j`, `--jobs N` | parallel downloads (default 8) |
+
+## Track and update
+
+A copied folder goes stale. `tweeze add` downloads like `get` and also records where it came from in **`tweeze.lock`**, so you can see what changed upstream and pull it in later, without clobbering your own edits.
+
+![tweeze add, then status, diff and update: an edited file is kept, upstream changes are applied](demo/track.gif)
+
+```sh
+tweeze add vercel/next.js/examples/hello-world -o templates/hello   # download and track
+tweeze status                                                        # what changed, upstream and locally?
+tweeze diff templates/hello                                          # see the changes
+tweeze update                                                        # pull upstream in
+tweeze remove templates/hello                                        # stop tracking (and delete what tweeze wrote)
+```
+
+In the terminal browser, `a` does the same as `add`, and tracked items are marked `↻`.
+
+### `tweeze.lock`
+
+A small TOML file at the root of your git project (or the nearest one above where you run the command). **Commit it**; change it with tweeze commands, not by hand. One `[[entry]]` per tracked download:
+
+```toml
+version = 1
+
+[[entry]]
+source = "vercel/next.js"                 # owner/repo
+path   = "examples/hello-world"           # path in the repository ("" = the whole repo)
+ref    = "canary"                         # what you asked for: a branch, tag or commit
+commit = "0b5feeea1b98667a3c8872d5c4a1aceebc317c7f"   # what the ref was when you added or last updated
+dest   = "templates/hello"                # where it lives, relative to this file
+# kind = "file" for a single file, absent for a folder
+
+[entry.files]                             # every file written -> its git blob hash at that commit
+".gitignore"   = "8777267507c0eed1d543499a9dca179da99edc16"
+"app/page.tsx" = "e85d5092c7c368601b26639036904566ba9bf6d4"
+```
+
+Because it records git's own hash of each file, tweeze can tell *your* edits from *upstream's* changes without keeping a copy of anything. Tracking a tag or commit never changes; tracking a branch follows it.
+
+### `tweeze status`
+
+Compares every entry with the latest upstream of its ref, and with the files on disk. Only metadata is fetched, never file contents. For each file that is not up to date it prints one line:
+
+| | State | Meaning | `update` does |
+|---|---|---|---|
+| | *(nothing listed)* | up to date | nothing |
+| `M` | upstream changed | changed upstream, untouched by you | rewrites it |
+| `L` | locally modified | you edited or deleted it, upstream did not change | leaves it alone |
+| `C` | conflict | changed on both sides | skips it and reports it |
+| `+` | added upstream | a new file upstream | creates it |
+| `-` | removed upstream | deleted upstream | deletes it, if you have not edited it |
+
+Use `tweeze diff [<dest>]` for the changes themselves (from your copy to upstream, as a unified diff).
+
+`status` exits 0 unless something could not be checked. **`tweeze status --exit-code`** also exits 1 when anything is not up to date, so a CI job can fail when vendored files drift:
+
+```yaml
+- run: go install github.com/bishalr0y/tweeze/cmd/tweeze@latest
+- run: tweeze status --exit-code
+  env:
+    GITHUB_TOKEN: ${{ github.token }}   # lifts the anonymous rate limit
+```
+
+### `tweeze update` never loses your work
+
+- A file you changed is **never overwritten or deleted** unless you pass `--force` (which makes the local files match upstream exactly).
+- Conflicts are skipped and reported, with a pointer to `tweeze diff`. `update` then exits 1.
+- Every file is written atomically and checked against its git hash; an entry that cannot be updated keeps its files and its lock entry, and the others carry on.
+- `tweeze.lock` is saved once, at the end of the run.
+
+```console
+$ tweeze update
+hello  51bfe3c → b0416fb
+  ✓ .gitignore  updated
+  – README.md  kept (local changes)
+  ✓ next.config.ts  added
+  ✓ package.json  updated
+```
+
+`tweeze update templates/hello` updates just that entry. Adding a destination that is already tracked needs `--force`, and a destination must be inside the directory that holds `tweeze.lock`.
 
 ## Authentication
 
