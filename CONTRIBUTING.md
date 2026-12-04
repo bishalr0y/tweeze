@@ -51,7 +51,7 @@ brew install vhs                      # also needs ttyd and ffmpeg
 make demo                             # every tape; or: make demo TAPES=demo/track.tape
 ```
 
-`make demo` runs this checkout's build and needs a GitHub token (`GITHUB_TOKEN` or `gh auth login`). It shrinks the palette until each GIF is under 5 MB. Only re-record a GIF when the thing it shows changed.
+`make demo` runs this checkout's build and needs a GitHub token (`GITHUB_TOKEN` or `gh auth login`). The auth demo also needs a private repository of your own (`DEMO_REPO=you/private-demo DEMO_FILE=config.example.env make demo`); without `DEMO_REPO` that tape is skipped. It shrinks the palette until each GIF is under 5 MB. Only re-record a GIF when the thing it shows changed.
 
 ## Conventions
 

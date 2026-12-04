@@ -19,7 +19,7 @@ Set FontSize 18
 Set Width 1440
 Set Height 860
 Set Padding 16
-Set Theme "Catppuccin Mocha"
+Set Theme "Catppuccin Macchiato"
 Set TypingSpeed 45ms
 Set Framerate 25
 
