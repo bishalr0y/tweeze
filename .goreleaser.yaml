@@ -46,7 +46,7 @@ brews:
     license: "MIT"
     repository:
       owner: bishalr0y
-      name: homebrew-bishalr0y
+      name: homebrew-tap
       token: "{{ .Env.GITHUB_TOKEN }}"
     directory: Formula
     install: |
