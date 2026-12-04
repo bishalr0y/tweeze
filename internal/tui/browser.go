@@ -60,6 +60,8 @@ type browserModel struct {
 	pickSeq int
 	notice  string // one-off message in the status line, until the next key
 
+	tracked map[string]string // repository path -> dest, for what tweeze.lock tracks from this repository
+
 	pendingDir string // a folder being loaded (lazy trees)
 	pendingID  int
 	loadErr    string
@@ -83,6 +85,7 @@ func newBrowser(theme Theme, ctx context.Context, be Backend, res github.Resolve
 		ix: newIndex(tree), sel: NewSelection(), lazy: tree.Lazy(),
 		input: in, width: w, height: h, pv: newPreview(theme),
 	}
+	b.tracked = trackedPaths(res)
 	b.showDir(dir, "")
 	return b
 }
@@ -284,6 +287,8 @@ func (b browserModel) updateNormal(k tea.KeyPressMsg) (browserModel, tea.Cmd) {
 		cmd = b.openPicker()
 	case "d":
 		cmd = func() tea.Msg { return startDownloadMsg{} }
+	case "a":
+		cmd = func() tea.Msg { return startDownloadMsg{track: true} }
 	}
 	b.clamp()
 	return b, cmd
@@ -590,7 +595,7 @@ func (b browserModel) keys() help.KeyMap {
 		}
 	}
 	return screenKeys{
-		short: []key.Binding{keyMove, keySelect, keyEnter, keyUpDir, keyFilter, keyRef, keyDownload, keyBack, keyHelp, keyQuitQ},
+		short: []key.Binding{keyMove, keySelect, keyEnter, keyUpDir, keyFilter, keyRef, keyDownload, keyTrack, keyBack, keyHelp, keyQuitQ},
 		extra: []key.Binding{keyPage, keyEnds, keyTab, keyScroll},
 	}
 }
@@ -736,7 +741,7 @@ func (b browserModel) leftLines(w, n int) []string {
 		for i := b.foffset; i < len(b.results) && len(lines) < n; i++ {
 			m := b.results[i]
 			e := b.ix.byPath[m.path]
-			lines = append(lines, b.renderRow(w, i == b.fcursor, b.sel.State(b.ix, m.path), pathLabel(e), b.infoFor(e), m.idx))
+			lines = append(lines, b.renderRow(w, i == b.fcursor, b.sel.State(b.ix, m.path), pathLabel(e), b.listInfo(e), m.idx))
 		}
 		if len(b.results) == 0 {
 			lines = append(lines, fitTo(" "+b.theme.Subtle.Render("no matches"), w))
@@ -749,7 +754,7 @@ func (b browserModel) leftLines(w, n int) []string {
 				lines = append(lines, b.renderRow(w, i == b.cursor, SelNone, "..", "", nil))
 				continue
 			}
-			lines = append(lines, b.renderRow(w, i == b.cursor, b.sel.State(b.ix, r.e.Path), baseLabel(r.e), b.infoFor(r.e), nil))
+			lines = append(lines, b.renderRow(w, i == b.cursor, b.sel.State(b.ix, r.e.Path), baseLabel(r.e), b.listInfo(r.e), nil))
 		}
 		if len(rows) == 0 {
 			lines = append(lines, fitTo(" "+b.theme.Subtle.Render("(empty)"), w))
@@ -774,6 +779,15 @@ func pathLabel(e github.Entry) string {
 		return e.Path + "/"
 	}
 	return e.Path
+}
+
+// listInfo is infoFor with a mark in front when tweeze.lock tracks the item.
+func (b browserModel) listInfo(e github.Entry) string {
+	info := b.infoFor(e)
+	if _, ok := b.tracked[e.Path]; ok && e.Path != "" {
+		return "↻ " + info
+	}
+	return info
 }
 
 // infoFor is the right-hand column of a list row.
@@ -900,6 +914,10 @@ func (b browserModel) rightLines(w, n int) []string {
 		case SelPartial:
 			marker = "◐ partly selected"
 		}
+	}
+
+	if _, ok := b.tracked[e.Path]; ok && !up && e.Path != "" {
+		marker = strings.TrimSpace(marker + " ↻ tracked")
 	}
 
 	total := len(b.pv.lines)

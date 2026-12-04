@@ -72,10 +72,19 @@ func NewSelectionPlan(ctx context.Context, tree *github.Tree, res github.Resolve
 	p := &Plan{Resolved: res, Dest: dest, IsDir: true}
 	seen := map[string]bool{}
 	for _, sel := range paths {
+		entry, err := tree.Lookup(ctx, sel)
+		if err != nil {
+			return nil, err
+		}
 		entries, err := tree.Files(ctx, sel)
 		if err != nil {
 			return nil, err
 		}
+		rel, err := relativeTo(res.Path, sel)
+		if err != nil {
+			return nil, err
+		}
+		p.Items = append(p.Items, Item{Path: sel, IsDir: entry.IsDir(), Dest: filepath.Join(dest, filepath.FromSlash(rel))})
 		for _, e := range entries {
 			if seen[e.Path] {
 				continue
@@ -118,7 +127,17 @@ func (p *Plan) WithDest(out string) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	q := &Plan{Resolved: p.Resolved, Dest: dest, IsDir: p.IsDir, Jobs: make([]Job, len(p.Jobs))}
+	q := &Plan{Resolved: p.Resolved, Dest: dest, IsDir: p.IsDir, Jobs: make([]Job, len(p.Jobs)), Items: make([]Item, len(p.Items))}
+	for i, it := range p.Items {
+		switch {
+		case len(p.Items) == 1:
+			it.Dest = dest // one path: the destination as Destination() rules give it
+		default:
+			rel, _ := relativeTo(p.Resolved.Path, it.Path)
+			it.Dest = filepath.Join(dest, filepath.FromSlash(rel))
+		}
+		q.Items[i] = it
+	}
 	for i, j := range p.Jobs {
 		if q.IsDir {
 			j.Local = filepath.Join(dest, filepath.FromSlash(j.Rel))

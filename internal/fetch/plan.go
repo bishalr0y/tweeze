@@ -25,6 +25,18 @@ type Job struct {
 // as the lockfile, must leave skipped jobs out.
 func (j Job) SkipReason() string { return skipReason(j) }
 
+// Item is one thing the user asked for: a file or a folder of the repository
+// and where it ends up. A plan of several selected paths has one Item each;
+// that is the unit the lockfile tracks.
+type Item struct {
+	// Path is the path inside the repository ("" for the repository root).
+	Path  string
+	IsDir bool
+	// Dest is where it is written: the destination directory of a folder, or
+	// the file itself.
+	Dest string
+}
+
 // Plan says what Run will write.
 type Plan struct {
 	Resolved github.Resolved
@@ -32,6 +44,9 @@ type Plan struct {
 	Dest  string
 	IsDir bool
 	Jobs  []Job
+	// Items are the requested paths, in the order of their repository paths.
+	// A plan of one path has one Item whose Dest is Plan.Dest.
+	Items []Item
 }
 
 // NewPlan selects the files at res.Path in tree and maps them under the
@@ -49,7 +64,8 @@ func NewPlan(ctx context.Context, tree *github.Tree, res github.Resolved, out st
 	if err != nil {
 		return nil, err
 	}
-	p := &Plan{Resolved: res, Dest: dest, IsDir: entry.IsDir(), Jobs: make([]Job, 0, len(entries))}
+	p := &Plan{Resolved: res, Dest: dest, IsDir: entry.IsDir(), Jobs: make([]Job, 0, len(entries)),
+		Items: []Item{{Path: res.Path, IsDir: entry.IsDir(), Dest: dest}}}
 	for _, e := range entries {
 		if !p.IsDir {
 			p.Jobs = append(p.Jobs, Job{Rel: path.Base(e.Path), RepoPath: e.Path, Local: dest, Entry: e})
