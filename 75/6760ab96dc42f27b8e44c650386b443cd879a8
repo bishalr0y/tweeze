@@ -1,0 +1,66 @@
+.github/workflows/ci.yml
+  s_e82087e5b84ba2::t_9d056ec2ea0e66 15-16,19,30-31
+.github/workflows/release.yml
+  s_e82087e5b84ba2::t_0612a0facf685b 14,17,20
+.github/workflows/unblock.yml
+  s_e82087e5b84ba2::t_c10a6620504287 17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.20.1",
+  "base_commit_sha": "756760ab96dc42f27b8e44c650386b443cd879a8",
+  "branch": "fix/pin-github-actions",
+  "prompts": {
+    "s_e82087e5b84ba2": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2c531-39fd-72a5-a605-c8d5b7f470bd",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "bishalr0y <bishalroy895@gmail.com>",
+      "messages_url": "cas:ccdaba50eff3a20519ff8772df736524316aa1d48257f50387ee8e2d90f58216",
+      "total_additions": 9,
+      "total_deletions": 9,
+      "accepted_lines": 9,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_e82087e5b84ba2": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2c531-39fd-72a5-a605-c8d5b7f470bd",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "bishalr0y <bishalroy895@gmail.com>",
+      "messages_url": "cas:ccdaba50eff3a20519ff8772df736524316aa1d48257f50387ee8e2d90f58216",
+      "stats": {
+        "total_additions": 9,
+        "total_deletions": 9,
+        "accepted_lines": 9,
+        "overriden_lines": 0,
+        "files": {
+          ".github/workflows/ci.yml": {
+            "total_additions": 5,
+            "total_deletions": 5,
+            "accepted_lines": 5,
+            "overriden_lines": 0
+          },
+          ".github/workflows/release.yml": {
+            "total_additions": 3,
+            "total_deletions": 3,
+            "accepted_lines": 3,
+            "overriden_lines": 0
+          },
+          ".github/workflows/unblock.yml": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"756760ab96dc42f27b8e44c650386b443cd879a8","tree":"3e3684873bc5415421d8304daa26ab4c2e6eace0","files":{".github/workflows/ci.yml":"1dc7eb629b15c8b1de2f1d44e617df6bb0f44dc3",".github/workflows/release.yml":"100c05348753e12ae257bdd72cf88fb905643e80",".github/workflows/unblock.yml":"7640e0948acc7ad6591d3193dd4ac1d3393b9ba8"},"digest":"3d92100a418e902733275bff52e3b44a057a19bf3f707f4e9aaa189e76fc5c50"}
+}
